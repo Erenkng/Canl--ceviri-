@@ -7,6 +7,9 @@ val surum = providers.gradleProperty("surum").get()
 val (major, minor, patch) = surum.split(".").map(String::toInt)
 val signingStore = providers.environmentVariable("IMZA_DOSYASI").orNull
 
+// Sanal telefon için: -Pmimari=x86_64
+val architecture = providers.gradleProperty("mimari").orNull
+
 android {
     namespace = "com.erenkng.canliceviri"
     compileSdk {
@@ -19,7 +22,7 @@ android {
         targetSdk = 37
         versionCode = major * 10_000 + minor * 100 + patch
         versionName = surum
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        ndk { abiFilters += if (architecture == null) listOf("arm64-v8a", "armeabi-v7a") else listOf(architecture) }
     }
 
     signingConfigs {

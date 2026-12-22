@@ -78,6 +78,20 @@ jobs:
           name: apk
           path: cikti/*.apk
 
+      # Sanal telefon ARM kodunu çevirerek çalıştırır ve bazı komutlarda çöker. Aynı sürümün ona göre derlenmişi denenir.
+      - name: Sanal telefon için derle
+        if: github.event_name != 'push'
+        run: |
+          ./gradlew assembleRelease -Pmimari=x86_64 --console=plain
+          mkdir sanal
+          cp app/build/outputs/apk/release/app-release.apk sanal/
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'push'
+        with:
+          name: apk-sanal
+          path: sanal/*.apk
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -86,7 +100,7 @@ jobs:
             app/build/ekranlar
             app/build/reports/tests
 
-  # Derlenen APK'yı gerçek bir Android'e kurar: açılışı ölçer, tanıtımı gezer, gerçek çeviri yapar.
+  # Uygulamayı gerçek bir Android'e kurar: açılışı ölçer, tanıtımı gezer, gerçek çeviri yapar.
   telefon:
     needs: apk
     if: github.event_name != 'push'
@@ -101,7 +115,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: apk
+          name: apk-sanal
           path: cikti
 
       - name: Sanal telefonu aç
