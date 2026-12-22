@@ -1,0 +1,126 @@
+name: Sürüm
+
+# Her itmede ve çekme isteğinde: testler + APK.
+# Varsayılan dalda gradle.properties içindeki sürüm henüz yayınlanmadıysa: yeni GitHub sürümü.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surum-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      surum: ${{ steps.surum.outputs.surum }}
+      imzali: ${{ steps.imza.outputs.imzali }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Sürüm numarasını oku
+        id: surum
+        run: |
+          surum=$(sed -n 's/^surum=//p' gradle.properties)
+          [[ "$surum" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::gradle.properties içindeki surum 1.2.3 biçiminde olmalı"; exit 1; }
+          echo "surum=$surum" >> "$GITHUB_OUTPUT"
+
+      - name: Testler ve ekran görüntüleri
+        run: ./gradlew testDebugUnitTest --console=plain
+
+      - name: İmza anahtarını hazırla
+        id: imza
+        env:
+          ANAHTAR: ${{ secrets.IMZA_ANAHTARI }}
+          SIFRE: ${{ secrets.IMZA_SIFRESI }}
+          AD: ${{ secrets.IMZA_ADI }}
+        run: |
+          dosya="$RUNNER_TEMP/imza.keystore"
+          if [[ -n "$ANAHTAR" && -n "$SIFRE" && -n "$AD" ]]; then
+            base64 -d <<< "$ANAHTAR" > "$dosya"
+            echo "imzali=evet" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::İmza anahtarı eklenmemiş. APK tek kullanımlık bir anahtarla imzalanacak; sonraki sürüm bunun üstüne kurulamaz."
+            SIFRE=$(openssl rand -hex 16); AD=gecici
+            echo "::add-mask::$SIFRE"
+            keytool -genkeypair -keystore "$dosya" -storetype PKCS12 -alias "$AD" -storepass "$SIFRE" \
+              -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Canli Ceviri Gecici"
+            echo "imzali=hayir" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "IMZA_DOSYASI=$dosya"
+            echo "IMZA_SIFRESI=$SIFRE"
+            echo "IMZA_ADI=$AD"
+          } >> "$GITHUB_ENV"
+
+      - name: APK derle
+        run: |
+          ./gradlew assembleRelease --console=plain
+          mkdir cikti
+          cp app/build/outputs/apk/release/app-release.apk "cikti/CanliCeviri-${{ steps.surum.outputs.surum }}.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: cikti/*.apk
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ekranlar
+          path: |
+            app/build/ekranlar
+            app/build/reports/tests
+
+  yayinla:
+    needs: apk
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SURUM: ${{ needs.apk.outputs.surum }}
+      IMZALI: ${{ needs.apk.outputs.imzali }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Bu sürüm yayınlandı mı?
+        id: var
+        run: |
+          if gh release view "v$SURUM" > /dev/null 2>&1; then
+            echo "v$SURUM zaten yayında. Yeni sürüm için gradle.properties içindeki surum satırını yükselt."
+            echo "yeni=hayir" >> "$GITHUB_OUTPUT"
+          else
+            echo "yeni=evet" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v8
+        if: steps.var.outputs.yeni == 'evet'
+        with:
+          name: apk
+          path: cikti
+
+      - name: Sürümü yayınla
+        if: steps.var.outputs.yeni == 'evet'
+        run: |
+          awk -v s="## $SURUM" '$0 == s {yaz=1; next} /^## / {yaz=0} yaz' CHANGELOG.md > notlar.md
+          secenek=()
+          if [[ "$IMZALI" != "evet" ]]; then
+            secenek+=(--prerelease)
+            printf '\n> **Deneme imzası:** Bu APK geçici anahtarla imzalandı. Sonraki sürümü kurmadan önce bunu kaldırman gerekir.\n' >> notlar.md
+          fi
+          gh release create "v$SURUM" cikti/*.apk --target "$GITHUB_SHA" --title "Canlı Çeviri $SURUM" --notes-file notlar.md "${secenek[@]}"

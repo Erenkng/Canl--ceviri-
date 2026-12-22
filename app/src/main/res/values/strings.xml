@@ -1,0 +1,75 @@
+<resources>
+    <string name="app_name">Canlı Çeviri</string>
+
+    <string name="mode_face">Karşılıklı</string>
+    <string name="mode_listen">Dinle</string>
+    <string name="mode_write">Çevir</string>
+
+    <string name="stop_listening">Dinlemeyi bitir</string>
+    <string name="change_language">Dili değiştir</string>
+    <string name="listen_to">%1$s dinle</string>
+    <string name="listen_hint">Karşındaki konuşsun, çevirisi burada aksın.</string>
+    <string name="listen_source_hint">Duyulan sözler burada yazılır.</string>
+    <string name="write_hint">Yaz, yapıştır ya da söyle</string>
+    <string name="write_show">Büyüt ve göster</string>
+    <string name="write_paste">Yapıştır</string>
+    <string name="write_dictate">Söyleyerek yaz</string>
+    <string name="write_clear">Yazıyı sil</string>
+    <string name="translation_hint">Çeviri burada görünecek.</string>
+    <string name="speak">Sesli oku</string>
+    <string name="copy">Kopyala</string>
+    <string name="copied">Kopyalandı</string>
+    <string name="rotate">Karşıya çevir</string>
+    <string name="close">Kapat</string>
+    <string name="cover_empty">Konuşmak için telefonu aç</string>
+    <string name="cover_show">Arka ekranda göster</string>
+    <string name="cover_hide">Arka ekranı kapat</string>
+
+    <string name="pack_download">%1$s paketini indir, yaklaşık 30 MB</string>
+    <string name="pack_downloading">%1$s paketi iniyor</string>
+    <string name="pack_progress">İniyor</string>
+    <string name="pack_ready">Telefonda</string>
+    <string name="pack_missing">İndirilmedi</string>
+    <string name="pack_builtin">Hazır gelir</string>
+    <string name="pack_delete">%1$s paketini sil</string>
+
+    <string name="settings">Ayarlar</string>
+    <string name="languages">Diller</string>
+    <string name="language_mine">Sen</string>
+    <string name="language_theirs">Karşındaki</string>
+    <string name="swap">Dilleri değiştir</string>
+    <string name="choose_mine">Senin dilin</string>
+    <string name="choose_theirs">Karşındakinin dili</string>
+    <string name="material">Malzeme</string>
+    <string name="theme">Tema</string>
+    <string name="theme_system">Telefona uy</string>
+    <string name="theme_light">Açık</string>
+    <string name="theme_dark">Koyu</string>
+    <string name="auto_speak">Çeviriyi sesli oku</string>
+    <string name="auto_speak_info">Karşılıklı konuşurken her çeviri kendiliğinden okunur.</string>
+    <string name="rotate_other">Üst yarıyı karşıya çevir</string>
+    <string name="rotate_other_info">Telefon masadayken karşındaki düz okur.</string>
+    <string name="history">Geçmiş</string>
+    <string name="history_info">Konuşmalar yalnızca bu telefonda durur.</string>
+    <string name="history_empty">Henüz konuşma yok. Çevirdiklerin burada birikir.</string>
+    <string name="history_clear">Tümünü sil</string>
+    <string name="history_clear_confirm">Hepsi kalıcı olarak silinsin mi?</string>
+    <string name="cancel">Vazgeç</string>
+    <string name="delete">Sil</string>
+    <string name="delete_confirm">Silinsin mi?</string>
+    <string name="clear_screen">Ekrandaki konuşmayı temizle</string>
+    <string name="today">Bugün</string>
+    <string name="yesterday">Dün</string>
+
+    <string name="notice_mic_denied">Konuşmayı duymak için mikrofon izni gerekiyor.</string>
+    <string name="notice_open_settings">İzni aç</string>
+    <string name="notice_no_recognizer">Telefonda konuşma tanıma yok. Google uygulamasını kur veya etkinleştir.</string>
+    <string name="notice_speech_network">Konuşma tanıma internete ulaşamadı. Bağlantını kontrol et.</string>
+    <string name="notice_speech_language">Telefonun konuşma tanıması %1$s dilini desteklemiyor. Çevir bölümünde yazabilirsin.</string>
+    <string name="notice_speech_failed">Ses alınamadı. Bir daha dene.</string>
+    <string name="notice_nothing_heard">Bir şey duyulmadı. Mikrofona biraz yaklaş.</string>
+    <string name="notice_no_voice">Telefonda %1$s sesi yok. Android ayarlarından ekleyebilirsin.</string>
+    <string name="notice_download_failed">%1$s paketi inmedi. İnterneti ve boş alanı kontrol et.</string>
+    <string name="notice_pack_first">Önce %1$s paketini indir.</string>
+    <string name="notice_translate_failed">Çeviri yapılamadı. Bir daha dene.</string>
+</resources>
