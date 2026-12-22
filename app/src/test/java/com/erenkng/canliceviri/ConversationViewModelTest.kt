@@ -34,8 +34,20 @@ class ConversationViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.model(speech: FakeSpeech = FakeSpeech(), settings: Settings = Settings()) =
-        ConversationViewModel(translator, spotter, speech, voice, history, phrases, FakeSettings(settings)) { 1000L }.also { advanceUntilIdle() }
+    private fun TestScope.model(speech: FakeSpeech = FakeSpeech(), settings: Settings = Settings(), mode: Mode = Mode.Face) =
+        ConversationViewModel(translator, spotter, speech, voice, history, phrases, FakeSettings(settings)) { 1000L }.also {
+            it.setMode(mode)
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun `uygulama cevirle acilir, tanitimdan sonra da oraya gelinir`() = runTest(dispatcher) {
+        assertEquals(Mode.Write, Conversation().mode)
+        val vm = model(mode = Mode.Listen)
+        vm.replayWelcome()
+        advanceUntilIdle()
+        assertEquals(Mode.Write, vm.state.value.mode)
+    }
 
     @Test
     fun `soylenen cevrilir, okunur ve gecmise yazilir`() = runTest(dispatcher) {

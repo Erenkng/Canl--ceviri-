@@ -6,7 +6,8 @@ enum class Side {
     val other get() = if (this == Mine) Theirs else Mine
 }
 
-enum class Mode { Face, Listen, Write }
+/** Çubuktaki sırayla; uygulama ilkinde açılır. */
+enum class Mode { Write, Face, Listen }
 
 /** Söylenmiş ve çevrilmiş tek bir söz. */
 data class Turn(
@@ -52,7 +53,7 @@ sealed interface Notice {
 data class Conversation(
     val mine: Language = Language.Turkish,
     val theirs: Language = Language.English,
-    val mode: Mode = Mode.Face,
+    val mode: Mode = Mode.entries.first(),
     val turns: List<Turn> = emptyList(),
     val live: Live? = null,
     val listening: Side? = null,

@@ -2,12 +2,12 @@
 
 # Canlı Çeviri
 
-Karşılıklı konuşmayı, dinlediğini ve yazdığını çeviren Android uygulaması. Çeviri telefonda yapılır.
+Yazdığını, karşılıklı konuşmayı ve dinlediğini çeviren Android uygulaması. Çeviri telefonda yapılır.
 
 <p>
+  <img src="docs/ekranlar/cevir.webp" width="24%" alt="Dili tanınmış Almanca bir mesajın çevirisi">
   <img src="docs/ekranlar/karsilikli.webp" width="24%" alt="Karşılıklı konuşma ekranı, üst yarı karşıdakine dönük">
   <img src="docs/ekranlar/konusurken.webp" width="24%" alt="Koyu temada konuşurken yanan kenar ışığı">
-  <img src="docs/ekranlar/cevir.webp" width="24%" alt="Dili tanınmış Almanca bir mesajın çevirisi">
 </p>
 <img src="docs/ekranlar/katlanir.webp" width="73%" alt="Katlanır telefonda yan yana iki sayfa">
 

@@ -19,6 +19,7 @@ import numpy as np
 APP = "com.erenkng.canliceviri"
 STYLES = Path(__file__).parent.parent / "app/src/main/res/values/acilis.xml"
 FULL = (2 * 286 + 92) * 288 / 1536  # acilis_logosu.xml içindeki açılmış logonun boyu, dp
+HOME = "^Yapıştır$"  # uygulama Çevir bölümüyle açılır; bu düğme Türkçe paketi inince gelir
 PACK_LOGS = ("TranslateDLManager", "TranslateModelLoader", "RemoteModelFileManager")  # dil paketini indiren kütüphane
 
 
@@ -173,14 +174,14 @@ def main():
     tap("com.android.permissioncontroller:id/permission_allow_foreground_only_button")
     find("^Her şey hazır$")
     tap("^Başla$")
-    find("^Türkçe konuş$")
+    find(HOME)
 
     # Sonraki açılışlar seçilen renkte gelir, tanıtım bir daha çıkmaz.
     launch("2-kil-acik", "Acilis.Kil.Acik")
-    find("^Türkçe konuş$")
+    find(HOME)
     shell("cmd uimode night yes")
     launch("3-kil-koyu", "Acilis.Kil.Koyu")
-    find("^Türkçe konuş$")
+    find(HOME)
 
     print("\nBaşka uygulamadan gelen Almanca metin", flush=True)
     shell(f"am start -W -a android.intent.action.SEND -t text/plain -n {APP}/.MainActivity "
@@ -191,6 +192,7 @@ def main():
 
     print("\nHazır cümle", flush=True)
     tap("^Karşılıklı$")
+    find("^Türkçe konuş$")
     tap("^Hazır cümleler$")
     tap("^Tuvalet nerede")
     print("  çevirisi:", find("[Tt]oilet|[Bb]athroom|[Rr]estroom", 60)[0], flush=True)

@@ -306,7 +306,7 @@ class ConversationViewModel(
 
     fun replayWelcome() {
         stopListening()
-        setMode(Mode.Face)
+        setMode(Mode.entries.first())
         enter()
         change { it.copy(welcomed = false) }
     }

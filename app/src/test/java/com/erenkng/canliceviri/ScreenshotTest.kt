@@ -84,7 +84,7 @@ class ScreenshotTest {
         else Turn(id, 1_766_390_400_000, speaker, theirs, Language.Turkish, other, tr)
 
     private val talk = Conversation(
-        packs = mapOf(Language.Turkish to Pack.Ready),
+        mode = Mode.Face, packs = mapOf(Language.Turkish to Pack.Ready),
         turns = listOf(
             turn(1, Side.Mine, "Merhaba, istasyona nasıl giderim?", "Hello, how do I get to the station?"),
             turn(2, Side.Theirs, "Düz gidin, ikinci sokaktan sola dönün.", "Go straight, then turn left on the second street."),
@@ -123,6 +123,8 @@ class ScreenshotTest {
 
     @Test fun ilkAcilis() = stage("05-ilk-acilis", Conversation())
 
+    @Test fun acilisEkrani() = stage("17-acilis-ekrani", Conversation(packs = talk.packs))
+
     @Test fun dinle() = stage(
         "06-dinle",
         talk.copy(
@@ -150,7 +152,7 @@ class ScreenshotTest {
     @Test fun arapca() = stage(
         "12-arapca",
         Conversation(
-            theirs = Language.Arabic, packs = mapOf(Language.Turkish to Pack.Ready, Language.Arabic to Pack.Ready),
+            mode = Mode.Face, theirs = Language.Arabic, packs = mapOf(Language.Turkish to Pack.Ready, Language.Arabic to Pack.Ready),
             turns = listOf(turn(1, Side.Mine, "Teşekkür ederim, çok yardımcı oldunuz.", "شكراً لك، لقد ساعدتني كثيراً.", Language.Arabic)),
             notice = Notice.NoVoice(Language.Arabic),
         ),
@@ -236,7 +238,7 @@ class ScreenshotTest {
         rule.setContent {
             LaunchedEffect(Unit) { intro.play() }
             CeviriTheme(Material.Yosun, ThemeChoice.Dark) {
-                Stage(talk, { 0f }, StageActions(), phone, null, false, true, CoverState.Unsupported, intro = intro)
+                Stage(Conversation(packs = talk.packs), { 0f }, StageActions(), phone, null, false, true, CoverState.Unsupported, intro = intro)
             }
         }
         listOf(0L, 460L, 220L, 100L, 160L, 340L).forEachIndexed { i, step ->

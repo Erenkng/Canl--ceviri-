@@ -4,6 +4,7 @@
 
 - **Hareketli açılış:** Logo büyür, iki yarısı ayrılır ve ekranın iki paneline dönüşür. Android 12 ve üstünde açılış ekranı da seçtiğin renkte gelir.
 - **Tanıtım:** İlk açılışta dilleri, rengi ve mikrofon iznini dört kısa adımda ayarlarsın. Atlayabilir, ayarlardan yeniden izleyebilirsin.
+- **Önce Çevir:** Uygulama artık yazı çevirisiyle açılır. Karşılıklı ve Dinle çubukta hemen yanında durur.
 - **Sade yüzeyler:** Arka plandaki malzeme dokuları kalktı, paneller artık düz renk.
 - **Dili kendisi tanır:** Çevir bölümüne yapıştırdığın ya da başka uygulamadan gönderdiğin metnin dilini anlar ve çeviriyi ona göre kurar. Karşılıklı konuşmanın dilleri değişmez.
 - **Hazır cümleler:** Çubuktaki yer imi düğmesinden açılır. Dokunduğun cümle karşındakinin dilinde bütün ekranda açılır ve okunur. Kendi cümlelerini ekleyebilirsin; bir kez çevrilen cümle saklanır.

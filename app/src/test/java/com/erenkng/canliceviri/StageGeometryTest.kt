@@ -32,13 +32,14 @@ class StageGeometryTest {
         assertEquals("düz açık kapaklı telefon", StageLayout.Stacked, stageLayout(384f, 860f, flex.copy(halfOpen = false), false))
     }
 
+    private val screens = listOf(
+        Triple(360f to 640f, null, phone), Triple(384f to 832f, null, phone), Triple(832f to 384f, null, Insets(36f, 0f, 0f, 24f)),
+        Triple(820f to 740f, bookFold, phone), Triple(384f to 860f, flex, phone), Triple(384f to 832f, null, phone.copy(bottom = 48f)),
+        Triple(384f to 832f, null, phone.copy(keyboard = 300f)), Triple(820f to 740f, bookFold, phone.copy(keyboard = 280f)),
+    )
+
     @Test
     fun `parcalar hicbir ekranda ust uste binmez ve tasmaz`() {
-        val screens = listOf(
-            Triple(360f to 640f, null, phone), Triple(384f to 832f, null, phone), Triple(832f to 384f, null, Insets(36f, 0f, 0f, 24f)),
-            Triple(820f to 740f, bookFold, phone), Triple(384f to 860f, flex, phone), Triple(384f to 832f, null, phone.copy(bottom = 48f)),
-            Triple(384f to 832f, null, phone.copy(keyboard = 300f)), Triple(820f to 740f, bookFold, phone.copy(keyboard = 280f)),
-        )
         for ((size, fold, insets) in screens) for (mode in Mode.entries) {
             val (w, h) = size
             val r = stageRects(stageLayout(w, h, fold, false), mode, w, h, insets, fold)
@@ -50,6 +51,15 @@ class StageGeometryTest {
             val name = "$size $mode $r"
             seen.forEach { assertTrue(name, it.left >= 0 && it.top >= insets.top && it.right <= w && it.bottom <= h && it.width > 0 && it.height > 0) }
             for (a in seen) for (b in seen) if (a !== b) assertFalse(name, a.overlaps(b))
+        }
+    }
+
+    @Test
+    fun `tanitim bitip uygulama acilirken paneller kipirdamaz`() {
+        for ((size, fold, insets) in screens) {
+            val (w, h) = size
+            fun rects(mode: Mode) = stageRects(stageLayout(w, h, fold, false), mode, w, h, insets, fold)
+            assertEquals("$size", rects(Mode.Face), rects(Conversation().mode))
         }
     }
 

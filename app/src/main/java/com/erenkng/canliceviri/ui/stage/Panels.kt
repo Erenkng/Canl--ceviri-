@@ -264,12 +264,15 @@ fun WritePanel(state: Conversation, level: () -> Float, actions: StageActions, c
         LanguageButton(state.writeFrom, Modifier.weight(1f), state.direction?.spotted == true) { actions.pickWriteLanguage(true) }
         if (state.draft.isEmpty()) QuietButton(R.drawable.ic_paste, stringResource(R.string.write_paste), actions.paste, Modifier.width(60.dp))
         else QuietButton(R.drawable.ic_close, stringResource(R.string.write_clear), { actions.write("") }, Modifier.width(60.dp))
-        QuietButton(R.drawable.ic_mic, stringResource(R.string.write_dictate), { actions.talk(Side.Mine) }, Modifier.width(60.dp))
-        val label = stringResource(R.string.write_show)
-        Pressable(
-            actions.show, if (written) p.action else p.ground, SmoothCorners(Corners.InPanel),
-            Modifier.width(60.dp).height(60.dp).semantics { contentDescription = label }, enabled = written,
-        ) { Glyph(R.drawable.ic_expand, null, if (written) p.onAction else p.muted.copy(alpha = 0.6f)) }
+        // Yazı yokken mikrofon öne çıkar, yazınca vurgu çeviriyi gösteren düğmeye geçer.
+        QuietButton(
+            R.drawable.ic_mic, stringResource(R.string.write_dictate), { actions.talk(Side.Mine) }, Modifier.width(60.dp),
+            color = if (written) p.ground else p.action, ink = if (written) p.ink else p.onAction,
+        )
+        QuietButton(
+            R.drawable.ic_expand, stringResource(R.string.write_show), actions.show, Modifier.width(60.dp), written,
+            if (written) p.action else p.ground, p.onAction,
+        )
     }
 }
 
@@ -325,11 +328,12 @@ fun ModeBar(mode: Mode, actions: StageActions, cover: CoverState) {
         Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f).fillMaxHeight().selectableGroup(), Arrangement.spacedBy(4.dp)) {
-            listOf(
-                Triple(Mode.Face, R.string.mode_face, R.drawable.ic_forum),
-                Triple(Mode.Listen, R.string.mode_listen, R.drawable.ic_hearing),
-                Triple(Mode.Write, R.string.mode_write, R.drawable.ic_translate),
-            ).forEach { (item, title, icon) ->
+            Mode.entries.forEach { item ->
+                val (title, icon) = when (item) {
+                    Mode.Write -> R.string.mode_write to R.drawable.ic_translate
+                    Mode.Face -> R.string.mode_face to R.drawable.ic_forum
+                    Mode.Listen -> R.string.mode_listen to R.drawable.ic_hearing
+                }
                 val on = item == mode
                 val back by animateColorAsState(if (on) p.ink else Color.Transparent, label = "sekme")
                 val front by animateColorAsState(if (on) p.ground else p.ink, label = "sekme yazısı")

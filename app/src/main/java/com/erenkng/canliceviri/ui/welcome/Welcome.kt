@@ -395,7 +395,7 @@ private fun packs(state: Conversation): String {
 
 private class Choice(val title: Int, @DrawableRes val icon: Int? = null, val onClick: () -> Unit)
 
-/** Ana düğme, uygulamadaki konuşma düğmesinin tam yerinde durur. */
+/** Düğmeler, uygulamada panelin tabanındaki düğmelerin tam yerinde durur. */
 @Composable
 private fun Buttons(step: WelcomeStep, state: Conversation, microphone: Microphone, welcome: WelcomeActions, actions: StageActions) {
     val p = LocalPalette.current

@@ -49,11 +49,14 @@ class AppTest {
         rule.mainClock.advanceTimeBy(2600)
     }
 
+    /** Uygulamanın açıldığı Çevir bölümünden bir yazı. */
+    private val home = "Çeviri burada görünecek."
+
     /** Tanıtımı atlayıp uygulamaya geçer. */
     private fun enter() {
         waitForOpening("Atla")
         click("Atla")
-        waitFor("Speak English")
+        waitFor(home)
     }
 
     @Test
@@ -61,7 +64,7 @@ class AppTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitForOpening("Merhaba")
             click("Başlayalım")
-            waitFor("Hangi dillerde konuşacaksınız?")
+            waitFor("Hangi dilleri kullanacaksın?")
             rule.onNodeWithText("Türkçe paketi bir kez iner", substring = true).assertIsDisplayed()
             click("Sonra")
             waitFor("Bir renk seç")
@@ -73,10 +76,10 @@ class AppTest {
             click("Devam et")
             waitFor("Mikrofona izin ver")
             click("Atla")
-            waitFor("Speak English")
+            waitFor(home)
         }
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitForOpening("Speak English")
+            waitForOpening(home)
             rule.onNodeWithText("Atla").assertDoesNotExist()
             rule.onNodeWithContentDescription("Ayarlar").performClick()
             waitFor("Tanıtımı yeniden izle")
@@ -99,7 +102,7 @@ class AppTest {
             waitFor("Her şey hazır")
             rule.waitUntil(5000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Atla")).fetchSemanticsNodes().isEmpty() }
             click("Başla")
-            waitFor("Speak English")
+            waitFor(home)
         }
     }
 
@@ -108,8 +111,8 @@ class AppTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             enter()
             rule.onNodeWithText("Türkçe paketini indir", substring = true).assertIsDisplayed()
-            rule.onNodeWithContentDescription("Çevir").performClick()
-            waitFor("Çeviri burada görünecek.")
+            rule.onNodeWithContentDescription("Karşılıklı").performClick()
+            waitFor("Speak English")
             rule.onNodeWithContentDescription("Dinle").performClick()
             waitFor("Karşındaki konuşsun, çevirisi burada aksın.")
             rule.onNodeWithContentDescription("Ayarlar").performClick()
