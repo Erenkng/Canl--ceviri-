@@ -46,5 +46,7 @@ open class SignFrame(val time: Long, val points: FloatArray, val ratio: Float, v
         const val RIGHT_SHOULDER = BODY + 12
         const val LEFT_ELBOW = BODY + 13
         const val RIGHT_ELBOW = BODY + 14
+        const val LEFT_WRIST = BODY + 15
+        const val RIGHT_WRIST = BODY + 16
     }
 }

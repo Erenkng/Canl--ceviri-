@@ -59,6 +59,49 @@ class SignTest {
         assertEquals(0, cut(FakeSigner().lap(4000)).size)
     }
 
+    /** Elleri baştan beri havada duran kişi: bardak tutan, kollarını kavuşturan, resimdeki biri. */
+    private val still: Motion = { Hand(-0.15f, 0.5f, FloatArray(5)) to Hand(0.6f, 0.7f, FloatArray(5)) }
+
+    @Test
+    fun `eli bastan beri havada duran kisi isaret yapmis sayilmaz`() {
+        for (fps in listOf(7, 15, 30)) {
+            assertEquals("saniyede $fps kare", 0, cut(FakeSigner(fps = fps).nobody(1000).shoot(8000, still)).size)
+            assertEquals("titreyen telefon, saniyede $fps kare", 0, cut(FakeSigner(fps = fps, shake = 0.02f).nobody(1000).shoot(8000, still)).size)
+        }
+        val cutter = SignCutter()
+        for (frame in FakeSigner().nobody(1000).shoot(2000, still).frames) {
+            cutter.add(frame)
+            assertTrue("ekranda da işaret başlamış görünmez", cutter.going.isEmpty())
+        }
+        assertEquals("durduktan sonra yaptığı işaret okunur", 1, cut(FakeSigner().nobody(1000).shoot(2000, still).sign(Motions.thanks).rest(600)).size)
+    }
+
+    @Test
+    fun `kipirdamayan kisiye yaklasan telefon isaret baslatmaz`() {
+        for (fps in listOf(7, 24)) {
+            val signer = FakeSigner(fps = fps, span = 0.06f, x = 0.3f).nobody(500)
+            repeat(fps * 4) {
+                signer.span += 0.24f / (fps * 4)
+                signer.x -= 0.3f / (fps * 4)
+                signer.shoot(1, still)
+            }
+            assertEquals("saniyede $fps kare", 0, cut(signer.shoot(3000, still)).size)
+        }
+    }
+
+    @Test
+    fun `bir el arada oburunun yerinde gorununce hareket sayilmaz`() {
+        val signer = FakeSigner().nobody(1000).shoot(6000, still)
+        val doubled = signer.frames.mapIndexed { i, f ->
+            if (i / 4 % 3 != 1) return@mapIndexed f
+            val points = f.points.copyOf()
+            f.points.copyInto(points, SignFrame.LEFT_HAND * 3, SignFrame.RIGHT_HAND * 3, (SignFrame.RIGHT_HAND + SignFrame.HAND_POINTS) * 3)
+            SignFrame(f.time, points, f.ratio)
+        }
+        val cutter = SignCutter()
+        assertEquals(0, doubled.mapNotNull(cutter::add).size)
+    }
+
     @Test
     fun `hazir kelimelerin karsiliklari eksiksiz`() {
         val words = File("src/main/assets/isaret/asl.tsv").useLines { AslReader.parse(it) }

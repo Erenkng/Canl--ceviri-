@@ -281,7 +281,9 @@ def main():
     if "OK" not in walk.stdout.split():
         fail(f"Sanal kamera yürütülemedi: {walk.stdout}{walk.stderr}")
     print("  resmin önü:", find("^Hazır, işaretleri bekliyor$", 90)[0], flush=True)
+    # Resimdeki kişinin eli havada ama duruyor: hiçbir işaret okunmamalı.
     time.sleep(15)
+    print("  15 saniye sonra:", find("^Hazır, işaretleri bekliyor$", 10)[0], flush=True)
     print("  bildiği işaretler:", find("^ASL, 250 işaret$")[0], flush=True)
     log = shell("logcat -d -v time -s CanliCeviri")
     print(log, flush=True)

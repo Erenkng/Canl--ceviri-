@@ -6,12 +6,14 @@ import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.LEFT_ELBOW
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.LEFT_EYE
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.LEFT_HAND
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.LEFT_SHOULDER
+import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.LEFT_WRIST
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.NOSE
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.RIGHT_CHEEK
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.RIGHT_ELBOW
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.RIGHT_EYE
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.RIGHT_HAND
 import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.RIGHT_SHOULDER
+import com.erenkng.canliceviri.engine.sign.SignFrame.Companion.RIGHT_WRIST
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -53,8 +55,8 @@ object Motions {
  * @param shake telefonu tutan elin titremesi, görüntünün boyuna oranla
  */
 class FakeSigner(
-    private val span: Float = 0.27f,
-    private val x: Float = 0f,
+    var span: Float = 0.27f,
+    var x: Float = 0f,
     private val y: Float = 0f,
     private val leftHanded: Boolean = false,
     private val fps: Int = 20,
@@ -126,6 +128,9 @@ class FakeSigner(
         put(RIGHT_SHOULDER, -0.5f, 0f)
         put(LEFT_ELBOW, 0.62f, 0.85f)
         put(RIGHT_ELBOW, -0.62f, 0.85f)
+        // Görünmeyen el yanda sarkar.
+        put(if (leftHanded) LEFT_WRIST else RIGHT_WRIST, (right?.x ?: -0.66f) * side, right?.y ?: 1.55f)
+        put(if (leftHanded) RIGHT_WRIST else LEFT_WRIST, (left?.x ?: 0.66f) * side, left?.y ?: 1.55f)
         put(NOSE, 0.6f * turn, -0.62f + 0.6f * bow)
         put(LEFT_EYE, 0.145f, -0.76f)
         put(RIGHT_EYE, -0.145f, -0.76f)

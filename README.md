@@ -38,14 +38,16 @@ Açık veri kümelerindeki gerçek kayıtlar uygulamanın kendi kodu ve modeller
 | Ne okundu | Sonuç |
 | --- | --- |
 | Hazır ASL kelimeleri: [PopSign](https://huggingface.co/datasets/sign/popsign-images), 8 kişi, 1072 işaret | Yarısından biraz çoğunu (%56) kendiliğinden yazdı, yazdıklarının %96’sı doğru |
-| Aynı kayıtlardan elin en az üç karede göründüğü 486 işaret | %80’ini yazdı, yazdıklarının %98’i doğru |
+| Aynı kayıtlardan elin en az üç karede göründüğü 486 işaret | %79’unu yazdı, yazdıklarının %98’i doğru |
 | Öğretilen işaret, öğreten kişi yapınca: [MINDS-Libras](https://huggingface.co/datasets/danielelvs/multilingual-islr-mediapipe), 3 kişi, 119 deneme | %92’sini doğru yazdı, en çok %1’ini yanlış |
 | Aynı kişilerin öğretmediği işaretler | %15’ine öğretilenlerden birini yazdı |
 | Öğretilen işaret, başkası yapınca: aynı kişiler, 598 deneme | %26’sını doğru yazdı, %42’sinde doğrusunu seçenek olarak sundu |
 | ASL açıkken başka bir işaret dili (Libras), 300 kayıt | Yaklaşık üçte birine yanlış bir ASL kelimesi yazdı |
 | Yüz: aynı PopSign kayıtlarından üçer işaretlik 354 düz cümle | %1,7’sini haksız yere soru, %0,8’ini olumsuz yaptı |
 
-Sorulan ve başla reddedilen cümlelerin ne kadarını yakaladığı ölçülmedi, elde böyle kayıt yok. PopSign kayıtları saniyede yalnızca 5 kare içeriyor, telefon daha sık bakar. Öte yandan ASL modeli de aynı projenin kayıtlarıyla eğitildi, günlük kullanımda sonuç daha düşük olabilir.
+Sorulan ve başla reddedilen cümlelerin ne kadarını yakaladığı ölçülmedi, elde böyle kayıt yok. PopSign kayıtları saniyede yalnızca 5 kare içeriyor, telefon daha sık bakar. Bu kayıtlar el havadayken başlıyor; uygulama elin kalktığını da görmek istediği için başlarına kişinin kolu aşağıdayken birkaç kare yapay olarak eklendi. Eklenmeyince yazdığı işaret %56’dan %46’ya iniyor, doğruluğu değişmiyor.
+
+Duran kişi işaret yapmış sayılmaz. Elleri havada dört insan resmine yaklaşan, titreyen ve sonradan çevrilen bir kamera taklit edildi: 132 denemede 5 yanlış hareket görüldü. Öte yandan ASL modeli de aynı projenin kayıtlarıyla eğitildi, günlük kullanımda sonuç daha düşük olabilir.
 
 ## Bilmen gerekenler
 
