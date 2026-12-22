@@ -74,27 +74,40 @@ def tap(what, timeout=30):
 
 # Açılış
 
-def launch(name, style, seconds=12):
-    """Uygulamayı baştan açar, ekranı kaydeder, açılışı ölçer."""
+def launch(name, style):
+    """Açılışı ölçer. Sanal telefon tam o anda donarsa kayıtta açılışın bir parçası eksik kalır; o zaman yeniden açar."""
+    for turn in range(3):
+        record(name)
+        frames = measure(out / f"{name}.mp4", style, density / 160)
+        try:
+            return inspect(frames)
+        except Missed as why:
+            print(f"  ölçülemedi ({turn + 1}. deneme): {why}", flush=True)
+        except Wrong as why:
+            problems.append(f"{name}: {why}")
+            return print("  HATA:", why, flush=True)
+    print(f"::warning::{name}: kayıt üç denemede de dondu, açılış ölçülemedi", flush=True)
+
+
+def record(name, seconds=12):
+    """Uygulamayı baştan açar, ekranı kaydeder."""
     for turn in range(3):
         shell(f"am force-stop {APP}; input keyevent HOME")
         time.sleep(2)
-        record = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/kayit.mp4"])
+        recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/kayit.mp4"])
         time.sleep(1.5)
         started = shell(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
         try:
-            record.wait(seconds + 30)
+            recorder.wait(seconds + 30)
             break
         except subprocess.TimeoutExpired:
-            record.kill()
+            recorder.kill()
             shell("pkill -9 screenrecord")
             print(f"  ekran kaydı takıldı ({turn + 1}. deneme), uygulama baştan açılacak", flush=True)
     else:
         fail("Sanal telefon ekranı kaydedemiyor")
-    video = out / f"{name}.mp4"
-    subprocess.run(["adb", "pull", "/sdcard/kayit.mp4", str(video)], check=True, capture_output=True)
+    subprocess.run(["adb", "pull", "/sdcard/kayit.mp4", str(out / f"{name}.mp4")], check=True, capture_output=True)
     print(f"\n{name}:", *re.findall(r"TotalTime: \d+", started), flush=True)
-    check(name, measure(video, style, density / 160))
 
 
 def colors(style):
@@ -142,18 +155,14 @@ def draw(first, second, across=40):
 
 
 class Wrong(Exception):
-    pass
+    """Açılışta kusur var."""
 
 
-def check(name, frames):
-    try:
-        inspect(name, frames)
-    except Wrong as why:
-        problems.append(f"{name}: {why}")
-        print("  HATA:", why, flush=True)
+class Missed(Exception):
+    """Kayıt, karar verilecek anı kaçırmış."""
 
 
-def inspect(name, frames):
+def inspect(frames):
     def wrong(why, at):
         near = frames[max(at - 1, 0):at + 3]
         print("", *("   ".join(rows) for rows in zip(*(picture for *_, picture in near))), sep="\n")
@@ -173,8 +182,13 @@ def inspect(name, frames):
     if apart is None:
         wrong("logo ekranın köşelerine ayrılmadı", start)
     sizes = [wide for _, wide, *_ in frames[start:apart]]
+    if not sizes:
+        raise Missed("ilk karede logo çoktan ayrılmış")
     if 0 in sizes:
         wrong("logo bir an kayboldu", start + sizes.index(0))
+    hole = 0 if missed else frames[apart][0] - frames[apart - 1][0]
+    if max(sizes) < 0.96 * FULL and hole > 120:
+        raise Missed(f"logo {max(sizes):.0f} dp iken kayıt {hole:.0f} ms donmuş, sonraki karede ayrılmış")
     if not 0.96 * FULL < max(sizes) < 1.05 * FULL:
         wrong(f"logo {max(sizes):.1f} dp oldu, {FULL:.1f} dp olmalıydı", start + sizes.index(max(sizes)))
     for i, (a, b) in enumerate(zip(sizes, sizes[1:]), start + 1):

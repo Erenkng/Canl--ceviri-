@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +47,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.toClipEntry
@@ -87,6 +89,9 @@ private enum class Panel { None, Settings, Mine, Theirs, WriteFrom, WriteTo, Phr
 
 class MainActivity : ComponentActivity() {
     private val vm: ConversationViewModel by viewModels { (application as CeviriApp).viewModels }
+
+    /** Başka uygulamalardan gelen metinlerin sayısı. */
+    private var arrived by mutableIntStateOf(0)
 
     private val cover by lazy {
         CoverPresenter(this) {
@@ -148,6 +153,7 @@ class MainActivity : ComponentActivity() {
         }
         if (text.isNullOrBlank()) return false
         vm.open(text.toString())
+        arrived++
         return true
     }
 
@@ -173,7 +179,10 @@ class MainActivity : ComponentActivity() {
         val clipboard = LocalClipboard.current
         val keyboard = LocalSoftwareKeyboardController.current
         val palette = LocalPalette.current
+        val focus = LocalFocusManager.current
 
+        // Yazarken başka uygulamadan metin geldi: çevirisi klavyenin arkasında kalmasın.
+        LaunchedEffect(arrived) { if (arrived > 0) focus.clearFocus() }
         // Android 12'de açılış ekranı kalkarken çubukların rengini geri alır; kalkınca bir daha söyle.
         LaunchedEffect(palette.dark, intro.waiting) {
             val clear = android.graphics.Color.TRANSPARENT

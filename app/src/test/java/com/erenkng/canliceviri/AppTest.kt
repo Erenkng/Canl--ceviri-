@@ -3,6 +3,8 @@ package com.erenkng.canliceviri
 import android.Manifest
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.erenkng.canliceviri.data.DataStoreSettings
 import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.data.SqliteHistoryStore
@@ -128,6 +131,20 @@ class AppTest {
             waitFor("Kapı nerede?")
             // Çevirisini bekleyen kişinin önüne tanıtım çıkmaz.
             rule.onNodeWithText("Atla").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `yazarken baska uygulamadan metin gelirse klavye onunu kapatmaz`() {
+        ActivityScenario.launch(MainActivity::class.java).use { app ->
+            enter()
+            val field = rule.onNodeWithContentDescription("Yaz, yapıştır ya da söyle")
+            field.performClick()
+            field.assertIsFocused()
+            val shared = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Kapı nerede?")
+            app.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, shared) }
+            waitFor("Kapı nerede?")
+            field.assertIsNotFocused()
         }
     }
 
