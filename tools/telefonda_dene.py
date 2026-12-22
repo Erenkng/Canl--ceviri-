@@ -1,11 +1,15 @@
-"""Derlenen APK'yı açık duran sanal telefonda dener: açılış, tanıtım, gerçek çeviri.
+"""Derlenen APK'yı açık duran sanal telefonda dener: açılış, tanıtım, gerçek çeviri, işaret bölümü.
 
 Açılışta telefonun çizdiği logo ile uygulamanın çizdiği logo aynı yerde ve aynı boyda olmalı;
 bunu ekran kaydının karelerinden ölçer. Kayıtlar ve son ekran çıktı klasöründe kalır.
 
+İşaret bölümü için arka kamera sanal odayı göstermeli, odanın duvarında da bir insan resmi asılı olmalı:
+emulator -camera-back virtualscene -virtualscene-poster wall=insan.jpg
+
 Kullanım: python3 tools/telefonda_dene.py uygulama.apk çıktı-klasörü
-Gerekenler: adb, opencv-python-headless
+Gerekenler: adb, opencv-python-headless, ANDROID_HOME
 """
+import os
 import re
 import subprocess
 import sys
@@ -21,6 +25,7 @@ STYLES = Path(__file__).parent.parent / "app/src/main/res/values/acilis.xml"
 FULL = (2 * 286 + 92) * 288 / 1536  # acilis_logosu.xml içindeki açılmış logonun boyu, dp
 HOME = "^Yapıştır$"  # uygulama Çevir bölümüyle açılır; bu düğme Türkçe paketi inince gelir
 PACK_LOGS = ("TranslateDLManager", "TranslateModelLoader", "RemoteModelFileManager")  # dil paketini indiren kütüphane
+WALK = Path(os.environ["ANDROID_HOME"]) / "emulator/resources/macros/Walk_to_image_room"  # kamerayı duvardaki resmin önüne götürür
 problems = []  # açılıştaki kusurlar; kalan adımlar yine denensin diye sonda bildirilir
 
 
@@ -74,27 +79,56 @@ def tap(what, timeout=30):
 
 # Açılış
 
-def launch(name, style, seconds=12):
-    """Uygulamayı baştan açar, ekranı kaydeder, açılışı ölçer."""
+def launch(name, style):
+    """Açılışı ölçer. Sanal telefon tam o anda donarsa kayıtta açılışın bir parçası eksik kalır; o zaman yeniden açar."""
+    for turn in range(3):
+        record(name)
+        frames = measure(out / f"{name}.mp4", style, density / 160)
+        try:
+            return inspect(frames)
+        except Missed as why:
+            print(f"  ölçülemedi ({turn + 1}. deneme): {why}", flush=True)
+        except Wrong as why:
+            problems.append(f"{name}: {why}")
+            return print("  HATA:", why, flush=True)
+    print(f"::warning::{name}: kayıt üç denemede de dondu, açılış ölçülemedi", flush=True)
+
+
+def record(name, seconds=12):
+    """Uygulamayı baştan açar, ekranı kaydeder."""
     for turn in range(3):
         shell(f"am force-stop {APP}; input keyevent HOME")
         time.sleep(2)
-        record = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/kayit.mp4"])
+        recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/kayit.mp4"])
         time.sleep(1.5)
         started = shell(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
+        time.sleep(3)  # açılış bitsin
+        longest = slowest(shell(f"dumpsys gfxinfo {APP} framestats"))
         try:
-            record.wait(seconds + 30)
+            recorder.wait(seconds + 30)
             break
         except subprocess.TimeoutExpired:
-            record.kill()
+            recorder.kill()
             shell("pkill -9 screenrecord")
             print(f"  ekran kaydı takıldı ({turn + 1}. deneme), uygulama baştan açılacak", flush=True)
     else:
         fail("Sanal telefon ekranı kaydedemiyor")
-    video = out / f"{name}.mp4"
-    subprocess.run(["adb", "pull", "/sdcard/kayit.mp4", str(video)], check=True, capture_output=True)
+    subprocess.run(["adb", "pull", "/sdcard/kayit.mp4", str(out / f"{name}.mp4")], check=True, capture_output=True)
     print(f"\n{name}:", *re.findall(r"TotalTime: \d+", started), flush=True)
-    check(name, measure(video, style, density / 160))
+    print("  en uzun kareler:", longest, flush=True)
+
+
+def slowest(stats):
+    """Açılışın en uzun üç karesi. Takılma uygulamanın işinden mi, sanal ekran kartının yavaşlığından mı, buradan anlaşılır."""
+    steps = ("IntendedVsync", "HandleInputStart", "SyncQueued", "FrameCompleted")
+    frames = []
+    for part in stats.split("---PROFILEDATA---")[1::2]:
+        names, *rows = [line.rstrip(",").split(",") for line in part.strip().splitlines()]
+        for row in rows:
+            at = dict(zip(names, map(int, row)))
+            if at["Flags"] == 0:  # öbürleri pencerenin ilk kareleri
+                frames.append([(at[b] - at[a]) / 1e6 for a, b in zip(steps, steps[1:])])
+    return "; ".join("{:.0f} ms bekledi, {:.0f} ms uygulama, {:.0f} ms çizim".format(*frame) for frame in sorted(frames, key=sum)[:-4:-1])
 
 
 def colors(style):
@@ -115,8 +149,9 @@ def measure(video, style, unit):
         if frames and ms > frames[0][0] + 5000:
             return frames  # açılış çoktan bitti
         image = image[:, :, ::-1].astype(int)
-        if np.abs(np.median(image[::8, ::8].reshape(-1, 3), axis=0) - ground).max() > 12:
-            continue  # başka bir ekran
+        elsewhere = np.abs(np.median(image[::8, ::8].reshape(-1, 3), axis=0) - ground).max() > 12
+        if elsewhere and not frames:
+            continue  # açılış daha başlamadı
         height, width = image.shape[:2]
         top = (height - width) // 2
         middle = image[top:top + width]  # saat ve pil dışarıda kalsın
@@ -124,7 +159,7 @@ def measure(video, style, unit):
             continue  # pencere daha büyüyor, iki yanında ana ekran görünüyor
         first, second = (np.abs(middle - color).sum(axis=2) < 60 for color in (other, mine))
         picture = draw(first, second)
-        if not first.any() or not second.any():
+        if elsewhere or not first.any() or not second.any():
             frames.append((ms, 0, 0, 0, picture))
             continue
         y, x = np.nonzero(first | second)
@@ -142,18 +177,14 @@ def draw(first, second, across=40):
 
 
 class Wrong(Exception):
-    pass
+    """Açılışta kusur var."""
 
 
-def check(name, frames):
-    try:
-        inspect(name, frames)
-    except Wrong as why:
-        problems.append(f"{name}: {why}")
-        print("  HATA:", why, flush=True)
+class Missed(Exception):
+    """Kayıt, karar verilecek anı kaçırmış."""
 
 
-def inspect(name, frames):
+def inspect(frames):
     def wrong(why, at):
         near = frames[max(at - 1, 0):at + 3]
         print("", *("   ".join(rows) for rows in zip(*(picture for *_, picture in near))), sep="\n")
@@ -165,29 +196,34 @@ def inspect(name, frames):
     # İki yarı ayrılmaya başlayınca kapladığı kutu kare olmaktan çıkar.
     square = [not wide or 0.96 < tall / wide < 1.04 for _, wide, tall, *_ in frames]
     apart = next((i for i in range(start, len(frames)) if not square[i]), None)
-    missed = apart is None and not frames[-1][1]
-    if missed:  # sanal telefon tam o an donmuş: logo tam boydayken gitmiş ve bir daha gelmemiş
-        apart = max(i for i, (_, wide, *_) in enumerate(frames) if wide) + 1
-    for ms, wide, tall, away, _ in frames[start:apart and apart + 8]:
+    gone = max(i for i, (_, wide, *_) in enumerate(frames) if wide) + 1  # logonun son görüldüğü kareden sonrası
+    end = gone if apart is None else apart
+    for ms, wide, tall, away, _ in frames[start:end + 8]:
         print(f"  {ms - frames[start][0]:6.0f} ms  {wide:6.1f} x {tall:6.1f} dp  kayma {away:4.1f}")
-    if apart is None:
-        wrong("logo ekranın köşelerine ayrılmadı", start)
-    sizes = [wide for _, wide, *_ in frames[start:apart]]
+    if end == len(frames):
+        wrong("logo ekranın köşelerine ayrılmadı", end - 1)
+    sizes = [wide for _, wide, *_ in frames[start:end]]
+    if not sizes:
+        raise Missed("ilk karede logo çoktan ayrılmış")
     if 0 in sizes:
         wrong("logo bir an kayboldu", start + sizes.index(0))
+    hole = frames[end][0] - frames[end - 1][0]
+    if hole > 120 and (apart is None or max(sizes) < 0.96 * FULL):
+        raise Missed(f"logo {max(sizes):.0f} dp iken kayıt {hole:.0f} ms donmuş, sonraki karede ayrılmış")
+    if apart is None:
+        wrong("logo köşelere ayrılmadan kayboldu", end)
     if not 0.96 * FULL < max(sizes) < 1.05 * FULL:
         wrong(f"logo {max(sizes):.1f} dp oldu, {FULL:.1f} dp olmalıydı", start + sizes.index(max(sizes)))
     for i, (a, b) in enumerate(zip(sizes, sizes[1:]), start + 1):
         if b < a - 1.5:
             wrong("logo büyürken bir an küçüldü", i)
-    for i in range(start, apart):
+    for i in range(start, end):
         if frames[i][3] > 1.5:
             wrong("logo ortadan kaydı", i)
-    for i in range(apart, len(frames)):
+    for i in range(end, len(frames)):
         if square[i] and 0 < frames[i][1] < 1.1 * FULL:
             wrong("logo ayrıldıktan sonra yeniden toplandı", i)
-    print(f"  tamam: {len(sizes)} karede {sizes[0]:.0f} dp'den {sizes[-1]:.1f} dp'ye büyüdü, sonra ayrıldı"
-          + (" (ayrılma anında kayıt donmuş)" if missed else ""), flush=True)
+    print(f"  tamam: {len(sizes)} karede {sizes[0]:.0f} dp'den {sizes[-1]:.1f} dp'ye büyüdü, sonra ayrıldı", flush=True)
 
 
 def main():
@@ -224,7 +260,7 @@ def main():
     time.sleep(2)
     print(shell(f"am start -W -a android.intent.action.SEND -t text/plain -n {APP}/.MainActivity "
                 "--es android.intent.extra.TEXT 'Wo ist der nächste Bahnhof?'").strip(), flush=True)
-    find("^Almanca$")
+    find("^Dili değiştir, Almanca$")
     tap("^Almanca paketini indir")
     print("  çevirisi:", find("istasyon|gar|tren", 240)[0], flush=True)
 
@@ -234,6 +270,25 @@ def main():
     tap("^Hazır cümleler$")
     tap("^Tuvalet nerede")
     print("  çevirisi:", find("[Tt]oilet|[Bb]athroom|[Rr]estroom", 60)[0], flush=True)
+    shell("input keyevent BACK")
+
+    print("\nİşaret bölümü", flush=True)
+    tap("^İşaret dili$")
+    tap("^Kameraya izin ver$")
+    tap("com.android.permissioncontroller:id/permission_allow_foreground_only_button")
+    print("  boş oda:", find("^(Yüz ve eller kadraja girsin|Hazır, işaretleri bekliyor)$", 90)[0], flush=True)
+    walk = subprocess.run(["adb", "emu", "automation", "play", str(WALK)], capture_output=True, text=True)
+    if "OK" not in walk.stdout.split():
+        fail(f"Sanal kamera yürütülemedi: {walk.stdout}{walk.stderr}")
+    print("  resmin önü:", find("^Hazır, işaretleri bekliyor$", 90)[0], flush=True)
+    # Resimdeki kişinin eli havada ama duruyor: hiçbir işaret okunmamalı.
+    time.sleep(15)
+    print("  15 saniye sonra:", find("^Hazır, işaretleri bekliyor$", 10)[0], flush=True)
+    print("  bildiği işaretler:", find("^ASL, 250 işaret$")[0], flush=True)
+    log = shell("logcat -d -v time -s CanliCeviri")
+    print(log, flush=True)
+    if not re.search(r"İşaret modeli \d+ ms'de hazır", log):
+        fail("Hazır işaretlerin modeli açılmadı")
 
     crash = shell("logcat -d -b crash")
     if APP in crash:

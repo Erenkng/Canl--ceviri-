@@ -83,6 +83,8 @@ class ConversationViewModel(
     private var spotJob: Job? = null
     private var phraseJob: Job? = null
 
+    private var beforeSign = Mode.entries.first()
+
     /** Aynı yazı art arda gösterilince geçmişe bir kez girsin diye. */
     private var kept: Turn? = null
     private var unsavedId = -1L
@@ -139,6 +141,10 @@ class ConversationViewModel(
             dictate(side, s.writeFrom)
             return
         }
+        if (s.mode == Mode.Sign) {
+            reply(s.mine)
+            return
+        }
         _state.update { it.copy(listening = side, live = Live(side), notice = null) }
         listenJob = viewModelScope.launch {
             var failures = 0
@@ -167,6 +173,38 @@ class ConversationViewModel(
             endListening()
         }
     }
+
+    /** İşaret edene konuşarak cevap: söylediğin çevrilmeden, o okusun diye büyük yazılır. */
+    private fun reply(language: Language) {
+        _state.update { it.copy(listening = Side.Mine, reply = "", notice = null) }
+        listenJob = viewModelScope.launch {
+            speech.listen(language).collect { event ->
+                when (event) {
+                    is SpeechEvent.Level -> _level.value = event.value
+                    is SpeechEvent.Partial -> _state.update { it.copy(reply = event.text) }
+                    is SpeechEvent.Final -> _state.update { it.copy(reply = event.text) }
+                    is SpeechEvent.Failed -> if (_state.value.reply.isNullOrBlank()) notify(notice(event.reason, language))
+                }
+            }
+            _state.value.reply?.takeIf { it.isNotBlank() }?.let { keepAsIs(Side.Mine, it, language) }
+            endListening()
+        }
+    }
+
+    fun closeReply() {
+        stopListening()
+        _state.update { it.copy(reply = null) }
+    }
+
+    /** Biten işaret cümlesi: geçmişe girer, istenirse okunur. */
+    fun signed(sentence: String) {
+        val language = _state.value.mine
+        viewModelScope.launch { keepAsIs(Side.Theirs, sentence, language) }
+        if (settings.value?.autoSpeak == true) speak(sentence, language)
+    }
+
+    private suspend fun keepAsIs(speaker: Side, text: String, language: Language) =
+        history.add(Turn(unsavedId--, now(), speaker, language, language, text, text))
 
     fun stopListening() {
         listenJob?.cancel()
@@ -298,6 +336,12 @@ class ConversationViewModel(
         _visiting.value = true
         setMode(Mode.Write)
         paste(text.trim())
+    }
+
+    /** Simgenin kısayolu işaret bölümünü açtı; karşındaki beklerken tanıtım çıkmaz. */
+    fun openSign() {
+        _visiting.value = true
+        setMode(Mode.Sign)
     }
 
     /** Uygulama kendi simgesinden açıldı. */
@@ -436,10 +480,15 @@ class ConversationViewModel(
     // Diller ve paketler
 
     fun setMode(mode: Mode) {
-        if (mode == _state.value.mode) return
+        val old = _state.value.mode
+        if (mode == old) return
         stopListening()
-        _state.update { it.copy(mode = mode) }
+        if (mode == Mode.Sign) beforeSign = old
+        _state.update { it.copy(mode = mode, reply = null) }
     }
+
+    /** İşaret bölümünden, girilmeden önceki bölüme döner. */
+    fun leaveSign() = setMode(beforeSign)
 
     fun setLanguage(side: Side, language: Language) {
         stopListening()

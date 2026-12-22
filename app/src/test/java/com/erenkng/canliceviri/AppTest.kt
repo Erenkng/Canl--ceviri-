@@ -3,17 +3,25 @@ package com.erenkng.canliceviri
 import android.Manifest
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.erenkng.canliceviri.data.DataStoreSettings
 import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.data.SqliteHistoryStore
 import com.erenkng.canliceviri.data.SqlitePhraseStore
+import com.erenkng.canliceviri.data.SqliteSignStore
+import com.erenkng.canliceviri.engine.sign.SignShape
+import com.erenkng.canliceviri.engine.sign.TaughtSign
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -132,6 +140,20 @@ class AppTest {
     }
 
     @Test
+    fun `yazarken baska uygulamadan metin gelirse klavye onunu kapatmaz`() {
+        ActivityScenario.launch(MainActivity::class.java).use { app ->
+            enter()
+            val field = rule.onNodeWithContentDescription("Yaz, yapıştır ya da söyle")
+            field.performClick()
+            field.assertIsFocused()
+            val shared = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Kapı nerede?")
+            app.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, shared) }
+            waitFor("Kapı nerede?")
+            field.assertIsNotFocused()
+        }
+    }
+
+    @Test
     fun `hazir cumleler kaydedilir, cevirisiyle silinir`() = runTest {
         val store = SqlitePhraseStore(ApplicationProvider.getApplicationContext())
         val starters = store.all().size
@@ -145,6 +167,51 @@ class AppTest {
         store.delete(added.id)
         store.keepTranslation(added.id, Language.English, "geç kalan çeviri")
         assertEquals(starters, store.all().size)
+    }
+
+    @Test
+    fun `isaret bolumu simgesinden acilir, girilen yere kapanir`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            enter()
+            rule.onNodeWithContentDescription("İşaret dili").performClick()
+            waitFor("Kameraya izin ver")
+            rule.onNodeWithContentDescription("Karşılıklı").assertDoesNotExist()
+            rule.onNodeWithContentDescription("İşaret sözlüğü").performClick()
+            rule.waitUntil(5000) { rule.onNodeWithContentDescription("Bu işareti öğret").isDisplayed() }
+            rule.onNodeWithContentDescription("Anlamını yaz, örneğin merhaba").performTextInput("Fıstık")
+            rule.onNodeWithContentDescription("Bu işareti öğret").performClick()
+            waitFor("“Fıstık” işaretini göster")
+            it.onActivity { activity -> activity.onBackPressedDispatcher.onBackPressed() }
+            waitFor("Henüz bildiği işaret yok. Önce birkaçını öğret.")
+            rule.onNodeWithContentDescription("İşaret dilinden çık").performClick()
+            waitFor(home)
+        }
+    }
+
+    @Test
+    fun `simge kisayolu isaret bolumunu acar`() {
+        val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java).setAction("com.erenkng.canliceviri.ISARET")
+        ActivityScenario.launch<MainActivity>(intent).use { waitFor("Kameraya izin ver") }
+        val shortcuts = ApplicationProvider.getApplicationContext<CeviriApp>().resources.getXml(R.xml.kisayollar)
+        val actions = generateSequence { shortcuts.next().takeIf { it != org.xmlpull.v1.XmlPullParser.END_DOCUMENT } }
+            .filter { it == org.xmlpull.v1.XmlPullParser.START_TAG && shortcuts.name == "intent" }
+            .map { shortcuts.getAttributeValue("http://schemas.android.com/apk/res/android", "action") }.toList()
+        assertEquals(listOf(intent.action), actions)
+    }
+
+    @Test
+    fun `ogretilen isaret saklanir, yeniden ogretilince yenilenir`() = runTest {
+        val store = SqliteSignStore(ApplicationProvider.getApplicationContext())
+        fun shape(value: Float) = SignShape(FloatArray(SignShape.STEPS * SignShape.STRIDE) { if (it % 7 == 0) Float.NaN else value + it })
+        store.teach(TaughtSign("su", List(3) { shape(it.toFloat()) }))
+        store.teach(TaughtSign("çay", listOf(shape(9f))))
+        store.teach(TaughtSign("su", listOf(shape(5f), shape(6f))))
+        val all = SqliteSignStore(ApplicationProvider.getApplicationContext()).all()
+        assertEquals("son öğretilen başta", listOf("su", "çay"), all.map { it.meaning })
+        assertEquals(2, all[0].samples.size)
+        assertEquals(setOf(5f, 6f).map { v -> shape(v).values.toList() }.toSet(), all[0].samples.map { it.values.toList() }.toSet())
+        store.forget("su")
+        assertEquals(listOf("çay"), store.all().map { it.meaning })
     }
 
     @Test

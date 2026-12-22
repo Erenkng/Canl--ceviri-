@@ -58,8 +58,11 @@ class EdgeLight(widthDp: Float, heightDp: Float, cornerDp: Float) {
 
     private val height = heightDp
 
-    /** @param colors beş renk, 0xRRGGBB */
-    fun render(s: LightState, colors: IntArray, darkTheme: Boolean) {
+    /**
+     * @param colors beş renk, 0xRRGGBB
+     * @param touch kenardan ayrı, ellerin üstüne düşen ışık; ızgaranın her gözü için 0 ile 1 arası
+     */
+    fun render(s: LightState, colors: IntArray, darkTheme: Boolean, touch: FloatArray? = null) {
         val t = s.time
         val swell = reach * (0.8f + 0.75f * s.voice) * (0.92f + 0.08f * sin(t * 2.1f))
         val bx = FloatArray(5) { 0.5f + 0.62f * cos(t * (0.32f + 0.07f * it) + it * 2.1f) }
@@ -88,7 +91,8 @@ class EdgeLight(widthDp: Float, heightDp: Float, cornerDp: Float) {
                     bulge += s.theirs * b
                 }
                 a = min(a, 1f)
-                if (a < 0.004f) {
+                val hand = touch?.get(i) ?: 0f
+                if (a < 0.004f && hand < 0.02f) {
                     glow[i] = 0
                     dots[i] = 0
                 } else {
@@ -110,8 +114,8 @@ class EdgeLight(widthDp: Float, heightDp: Float, cornerDp: Float) {
                     val red = (r / w).toInt()
                     val green = (g / w).toInt()
                     val blue = (bl / w).toInt()
-                    glow[i] = argb((a * 225).toInt(), red, green, blue)
-                    val dotAlpha = min(1f, a * 1.5f) * (1f - 0.55f * min(bulge, 1f))
+                    glow[i] = argb((max(a, hand * 0.42f) * 225).toInt(), red, green, blue)
+                    val dotAlpha = max(min(1f, a * 1.5f) * (1f - 0.55f * min(bulge, 1f)), min(1f, hand * 1.3f))
                     dots[i] = argb((dotAlpha * 235).toInt(), red + dotShift, green + dotShift, blue + dotShift)
                 }
                 i++

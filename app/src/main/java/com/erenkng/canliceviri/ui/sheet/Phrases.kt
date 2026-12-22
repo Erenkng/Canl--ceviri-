@@ -80,7 +80,8 @@ fun PhrasesContent(phrases: List<Phrase>, state: Conversation, actions: PhraseAc
                 }
             }
         }
-        item("ekle") { AddPhrase(state, actions.add) }
+        // Çevir bölümünde yazılı bir şey varsa kaydetmesi tek dokunuş olsun.
+        item("ekle") { AddRow(state.draft.trim(), stringResource(R.string.phrase_hint), stringResource(R.string.phrase_add), actions.add) }
         items(phrases, key = { it.id }) { phrase ->
             val to = state.phraseTarget(phrase.from)
             val translated = phrase.translations[to]
@@ -102,13 +103,11 @@ fun PhrasesContent(phrases: List<Phrase>, state: Conversation, actions: PhraseAc
     }
 }
 
+/** Listeye yeni bir şey ekleyen yazı satırı. */
 @Composable
-private fun AddPhrase(state: Conversation, onAdd: (String) -> Unit) {
+internal fun AddRow(start: String, hint: String, label: String, onAdd: (String) -> Unit) {
     val p = LocalPalette.current
-    // Çevir bölümünde yazılı bir şey varsa kaydetmesi tek dokunuş olsun.
-    var text by rememberSaveable { mutableStateOf(state.draft.trim()) }
-    val hint = stringResource(R.string.phrase_hint)
-    val label = stringResource(R.string.phrase_add)
+    var text by rememberSaveable { mutableStateOf(start) }
     val ready = text.isNotBlank()
     val add = {
         if (ready) onAdd(text)

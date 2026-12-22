@@ -78,6 +78,20 @@ jobs:
           name: apk
           path: cikti/*.apk
 
+      # Sanal telefon ARM kodunu çevirerek çalıştırır ve bazı komutlarda çöker. Aynı sürümün ona göre derlenmişi denenir.
+      - name: Sanal telefon için derle
+        if: github.event_name != 'push'
+        run: |
+          ./gradlew assembleRelease -Pmimari=x86_64 --console=plain
+          mkdir sanal
+          cp app/build/outputs/apk/release/app-release.apk sanal/
+
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'push'
+        with:
+          name: apk-sanal
+          path: sanal/*.apk
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -86,7 +100,7 @@ jobs:
             app/build/ekranlar
             app/build/reports/tests
 
-  # Derlenen APK'yı gerçek bir Android'e kurar: açılışı ölçer, tanıtımı gezer, gerçek çeviri yapar.
+  # Uygulamayı gerçek bir Android'e kurar: açılışı ölçer, tanıtımı gezer, gerçek çeviri yapar.
   telefon:
     needs: apk
     if: github.event_name != 'push'
@@ -101,7 +115,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: apk
+          name: apk-sanal
           path: cikti
 
       - name: Sanal telefonu aç
@@ -114,7 +128,10 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "$resim" > /dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n telefon -k "$resim"
           printf '%s\n' hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=300 hw.keyboard=yes >> "$ANDROID_AVD_HOME/telefon.avd/config.ini"
+          # Kamera sanal bir odayı gösterir. Duvardaki insan resmi, el ve yüz tanımayı denemek için.
+          curl -sSfo "$RUNNER_TEMP/insan.jpg" https://storage.googleapis.com/mediapipe-assets/male_full_height_hands.jpg
           "$ANDROID_HOME/emulator/emulator" -avd telefon -cores 4 -memory 4096 -gpu swiftshader_indirect \
+            -camera-back virtualscene -virtualscene-poster "wall=$RUNNER_TEMP/insan.jpg" \
             -no-window -no-audio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
 
@@ -123,6 +140,10 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/py"
           "$RUNNER_TEMP/py/bin/pip" install --quiet opencv-python-headless
           "$RUNNER_TEMP/py/bin/python" tools/telefonda_dene.py cikti/*.apk deneme
+
+      - name: Sanal telefonun kendi kaydı
+        if: failure()
+        run: tail -n 60 emulator.log
 
       - uses: actions/upload-artifact@v7
         if: always()

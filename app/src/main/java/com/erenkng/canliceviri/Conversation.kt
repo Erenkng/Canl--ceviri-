@@ -6,8 +6,8 @@ enum class Side {
     val other get() = if (this == Mine) Theirs else Mine
 }
 
-/** Çubuktaki sırayla; uygulama ilkinde açılır. */
-enum class Mode { Write, Face, Listen }
+/** Çubuktaki sırayla; uygulama ilkinde açılır. [Sign] bütün ekranı değiştirir, çubukta ayrı bir düğmesi vardır. */
+enum class Mode { Write, Face, Listen, Sign }
 
 /** Söylenmiş ve çevrilmiş tek bir söz. */
 data class Turn(
@@ -39,6 +39,7 @@ enum class Pack { Missing, Downloading, Ready }
 
 sealed interface Notice {
     data object MicDenied : Notice
+    data object CameraDenied : Notice
     data object NoRecognizer : Notice
     data object SpeechNetwork : Notice
     data class SpeechLanguage(val language: Language) : Notice
@@ -62,13 +63,20 @@ data class Conversation(
     val draftTranslation: String = "",
     /** Boşsa Çevir bölümü konuşmanın dillerini kullanır. Ayrı durur ki yapıştırılan bir mesaj konuşmayı bozmasın. */
     val direction: Direction? = null,
+    /** İşaret bölümünde konuşarak verilen cevap; bütün ekranda durur. Boşsa daha bir şey duyulmadı, null ise cevap ekranı kapalı. */
+    val reply: String? = null,
     val notice: Notice? = null,
 ) {
     fun language(side: Side) = if (side == Side.Mine) mine else theirs
     fun pack(language: Language) = if (language.builtIn) Pack.Ready else packs[language] ?: Pack.Missing
     val writeFrom get() = direction?.from ?: mine
     val writeTo get() = direction?.to ?: theirs
-    val missingPack get() = (if (mode == Mode.Write) listOf(writeFrom, writeTo) else listOf(mine, theirs)).firstMissing()
+    val missingPack get() = when (mode) {
+        Mode.Write -> listOf(writeFrom, writeTo)
+        // Cevap çevrilmez, söylendiği dilde yazılır.
+        Mode.Sign -> emptyList()
+        else -> listOf(mine, theirs)
+    }.firstMissing()
 
     /** Hazır cümle karşındakinin dilinde gösterilir; zaten o dildeyse seninkinde. */
     fun phraseTarget(from: Language) = if (from == theirs) mine else theirs

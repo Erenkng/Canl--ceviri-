@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="isaret"
+        android:icon="@mipmap/simge_isaret"
+        android:shortcutShortLabel="@string/mode_sign">
+        <intent
+            android:action="com.erenkng.canliceviri.ISARET"
+            android:targetClass="com.erenkng.canliceviri.MainActivity"
+            android:targetPackage="com.erenkng.canliceviri" />
+    </shortcut>
+</shortcuts>

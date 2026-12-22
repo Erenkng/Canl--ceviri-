@@ -107,6 +107,52 @@ class ConversationViewModelTest {
     }
 
     @Test
+    fun `isaret bolumunde cevap cevrilmeden buyuk yazilir`() = runTest(dispatcher) {
+        translator.ready.clear()
+        val speech = FakeSpeech(listOf(Partial("beş"), Final("beş dakika bekle")))
+        val vm = model(speech, mode = Mode.Sign)
+        vm.toggleListening(Side.Mine)
+        advanceUntilIdle()
+        assertEquals("beş dakika bekle", vm.state.value.reply)
+        assertEquals(listOf(Language.Turkish), speech.asked)
+        assertNull(vm.state.value.listening)
+        assertTrue("işaret edene ses gerekmez", voice.said.isEmpty())
+        assertEquals("beş dakika bekle", history.turns.single().translated)
+        vm.closeReply()
+        assertNull(vm.state.value.reply)
+    }
+
+    @Test
+    fun `duyulmayan cevap nedenini soyler, gecmise girmez`() = runTest(dispatcher) {
+        val vm = model(FakeSpeech(listOf(Failed(SpeechFailure.Silence))), mode = Mode.Sign)
+        vm.toggleListening(Side.Mine)
+        advanceUntilIdle()
+        assertEquals("", vm.state.value.reply)
+        assertTrue(vm.state.value.notice != null)
+        assertTrue(history.turns.isEmpty())
+    }
+
+    @Test
+    fun `biten isaret cumlesi gecmise girer ve okunur`() = runTest(dispatcher) {
+        model(mode = Mode.Sign).signed("Su istemek")
+        advanceUntilIdle()
+        assertEquals(Side.Theirs, history.turns.single().speaker)
+        assertEquals("Su istemek" to Language.Turkish, voice.said.single())
+        model(settings = Settings(autoSpeak = false), mode = Mode.Sign).signed("Evet")
+        advanceUntilIdle()
+        assertEquals("sesli okuma kapalıyken susar", 1, voice.said.size)
+    }
+
+    @Test
+    fun `isaret bolumunden girilen yere donulur`() = runTest(dispatcher) {
+        val vm = model(mode = Mode.Listen)
+        vm.setMode(Mode.Sign)
+        vm.setMode(Mode.Sign)
+        vm.leaveSign()
+        assertEquals(Mode.Listen, vm.state.value.mode)
+    }
+
+    @Test
     fun `yarida kesilen soz kaybolmaz`() = runTest(dispatcher) {
         val vm = model(FakeSpeech(listOf(Partial("bir kahve"), Failed(SpeechFailure.Silence))))
         vm.toggleListening(Side.Mine)

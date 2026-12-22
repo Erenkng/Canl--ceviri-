@@ -1,5 +1,16 @@
 # Değişiklikler
 
+## 1.2.0
+
+- **İşaret dili:** Çubuktaki el simgesi ekranı kameraya çevirir. Uygulama işaret edenin ellerini ve yüzünü okur, tanıdığı işaretleri yazıya döker. Noktalı ışık, okuduğu ellerin üstünde gezer.
+- **Yüz de okunur:** Son işarette kalkan ya da çatılan kaş cümleyi soru yapar, iki yana sallanan baş “değil” ekler.
+- **Hazır kelimeler:** Amerikan İşaret Dili’nden (ASL) 250 günlük kelime hazır gelir. Emin olmadığında yazmaz, hangisi olduğunu sorar.
+- **Kendi işaretlerin:** Anlamını yazıp işareti üç kez gösterirsin, uygulama öğrenir. Türk İşaret Dili (TİD) için hazır kelime olmadığından işaretleri böyle eklersin.
+- **Konuşarak cevap:** Söylediğin büyük yazıyla çıkar, karşındaki ekrandan okur.
+- Uygulama simgesine uzun basınca işaret dili doğrudan açılır.
+- Yazarken başka uygulamadan metin gelirse çevirisi artık klavyenin arkasında kalmaz.
+- Android 12 ve altında çeviriyi kopyalayınca “Kopyalandı” yazısı çıkar.
+
 ## 1.1.0
 
 - **Dil paketleri iniyor:** 1.0.0'da paketler inmediği için çeviri yapılamıyordu, düzeldi.

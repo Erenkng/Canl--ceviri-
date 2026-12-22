@@ -46,6 +46,9 @@ const val GAP = 8f
 const val BAR_HEIGHT = 54f
 private const val BAR_MAX_WIDTH = 460f
 
+/** İşaret bölümünde kamera, telefonun çektiği 3:4 görüntünün boyuna uyar ama yazıya da yer bırakır. */
+private const val CAMERA_SHARE = 0.62f
+
 fun stageRects(layout: StageLayout, mode: Mode, width: Float, height: Float, insets: Insets, fold: Fold?): StageRects {
     val left = insets.left + GAP
     val right = width - insets.right - GAP
@@ -63,6 +66,29 @@ fun stageRects(layout: StageLayout, mode: Mode, width: Float, height: Float, ins
     val barWidth = min(right - left, BAR_MAX_WIDTH)
     fun bar(top: Float) = Rect(center - barWidth / 2, top, center + barWidth / 2, top + BAR_HEIGHT)
     val noBar = Rect(center, bottom, center, bottom)
+
+    if (mode == Mode.Sign) {
+        // Kamera karşındakinin yerindedir, yazı senin yerinde; çubuk çekilir.
+        val hinge = fold?.bounds
+        val away = noBar.translate(0f, height - bottom + GAP)
+        return when (layout) {
+            StageLayout.Wide -> {
+                val middle = hinge?.takeIf { fold.vertical }?.center?.x ?: center
+                val half = max(hinge?.takeIf { fold.vertical }?.width ?: 0f, GAP) / 2
+                StageRects(Rect(left, top, middle - half, bottom), Rect(middle + half, top, right, bottom), away)
+            }
+            StageLayout.Tabletop -> {
+                checkNotNull(hinge)
+                val upper = min(hinge.top, hinge.center.y - GAP / 2)
+                StageRects(Rect(left, max(hinge.bottom, hinge.center.y + GAP / 2), right, bottom), Rect(left, top, right, upper), away)
+            }
+            else -> {
+                val share = if (layout == StageLayout.Stacked) CAMERA_SHARE else 0.5f
+                val cut = top + min((right - left) * 4 / 3, (bottom - top) * share)
+                StageRects(Rect(left, cut + GAP, right, bottom), Rect(left, top, right, cut), away)
+            }
+        }
+    }
 
     return when (layout) {
         StageLayout.Cover, StageLayout.Compact ->
