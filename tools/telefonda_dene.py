@@ -19,9 +19,11 @@ import numpy as np
 APP = "com.erenkng.canliceviri"
 STYLES = Path(__file__).parent.parent / "app/src/main/res/values/acilis.xml"
 FULL = (2 * 286 + 92) * 288 / 1536  # acilis_logosu.xml içindeki açılmış logonun boyu, dp
+PACK_LOGS = ("TranslateDLManager", "TranslateModelLoader", "RemoteModelFileManager")  # dil paketini indiren kütüphane
 
 
 def fail(why):
+    print("\nTelefonun günlüğünden:", shell(f"logcat -d -v time -s CanliCeviri DownloadManager AndroidRuntime {' '.join(PACK_LOGS)}"), sep="\n")
     sys.exit(f"::error::{why}")
 
 
@@ -88,7 +90,7 @@ def colors(style):
 
 
 def measure(video, style, unit):
-    """Kare kare: süre (ms), logonun eni, boyu, ortadan kayması (dp). Logo yoksa en 0."""
+    """Kare kare: süre (ms), logonun eni, boyu, ortadan kayması (dp), karenin çizimi. Logo yoksa en 0."""
     ground, other, mine = colors(style)
     frames, reader = [], cv2.VideoCapture(str(video))
     while True:
@@ -105,42 +107,60 @@ def measure(video, style, unit):
         top = (height - width) // 2
         middle = image[top:top + width]  # saat ve pil dışarıda kalsın
         first, second = (np.abs(middle - color).sum(axis=2) < 60 for color in (other, mine))
+        picture = draw(first, second)
         if not first.any() or not second.any():
-            frames.append((ms, 0, 0, 0))
+            frames.append((ms, 0, 0, 0, picture))
             continue
         y, x = np.nonzero(first | second)
         wide, tall = np.ptp(x) + 1, np.ptp(y) + 1
         away = max(abs(x.min() + x.max() + 1 - width), abs(y.min() + y.max() + 1 - width)) / 2
-        frames.append((ms, wide / unit, tall / unit, away / unit))
+        frames.append((ms, wide / unit, tall / unit, away / unit, picture))
+
+
+def draw(first, second, across=40):
+    """Karenin ortasını yazıyla çizer; # karşındakinin rengi, + senin rengin."""
+    step = first.shape[1] // across
+    cell = lambda mask, y, x: mask[y:y + 2 * step, x:x + step].mean() > 0.3
+    return ["".join("#" if cell(first, y, x) else "+" if cell(second, y, x) else "." for x in range(0, across * step, step))
+            for y in range(0, first.shape[0] - 2 * step + 1, 2 * step)]
 
 
 def check(name, frames):
-    start = next((i for i, (_, wide, _, _) in enumerate(frames) if wide), None)
+    def wrong(why, at):
+        near = frames[max(at - 1, 0):at + 3]
+        print("", *("   ".join(rows) for rows in zip(*(picture for *_, picture in near))), sep="\n")
+        fail(f"{name}: {why}")
+
+    start = next((i for i, (_, wide, *_) in enumerate(frames) if wide), None)
     if start is None:
         fail(f"{name}: açılışta logo hiç görünmedi, {len(frames)} kare")
     # İki yarı ayrılmaya başlayınca kapladığı kutu kare olmaktan çıkar.
-    square = [not wide or 0.96 < tall / wide < 1.04 for _, wide, tall, _ in frames]
+    square = [not wide or 0.96 < tall / wide < 1.04 for _, wide, tall, *_ in frames]
     apart = next((i for i in range(start, len(frames)) if not square[i]), None)
-    for ms, wide, tall, away in frames[start:apart and apart + 8]:
+    for ms, wide, tall, away, _ in frames[start:apart and apart + 8]:
         print(f"  {ms - frames[start][0]:6.0f} ms  {wide:6.1f} x {tall:6.1f} dp  kayma {away:4.1f}")
     if apart is None:
-        fail(f"{name}: logo ekranın köşelerine ayrılmadı")
-    sizes = [wide for _, wide, _, _ in frames[start:apart]]
+        wrong("logo ekranın köşelerine ayrılmadı", start)
+    sizes = [wide for _, wide, *_ in frames[start:apart]]
     if 0 in sizes:
-        fail(f"{name}: logo bir an kayboldu")
+        wrong("logo bir an kayboldu", start + sizes.index(0))
     if not 0.96 * FULL < max(sizes) < 1.05 * FULL:
-        fail(f"{name}: logo {max(sizes):.1f} dp oldu, {FULL:.1f} dp olmalıydı")
-    if any(b < a - 1.5 for a, b in zip(sizes, sizes[1:])):
-        fail(f"{name}: logo büyürken bir an küçüldü")
-    if max(away for _, _, _, away in frames[start:apart]) > 1.5:
-        fail(f"{name}: logo ortadan kaydı")
-    if any(square[i] and 0 < frames[i][1] < 1.1 * FULL for i in range(apart, len(frames))):
-        fail(f"{name}: logo ayrıldıktan sonra yeniden toplandı")
+        wrong(f"logo {max(sizes):.1f} dp oldu, {FULL:.1f} dp olmalıydı", start + sizes.index(max(sizes)))
+    for i, (a, b) in enumerate(zip(sizes, sizes[1:]), start + 1):
+        if b < a - 1.5:
+            wrong("logo büyürken bir an küçüldü", i)
+    for i in range(start, apart):
+        if frames[i][3] > 1.5:
+            wrong("logo ortadan kaydı", i)
+    for i in range(apart, len(frames)):
+        if square[i] and 0 < frames[i][1] < 1.1 * FULL:
+            wrong("logo ayrıldıktan sonra yeniden toplandı", i)
     print(f"  tamam: {len(sizes)} karede {sizes[0]:.0f} dp'den {sizes[-1]:.1f} dp'ye büyüdü, sonra ayrıldı", flush=True)
 
 
 def main():
     shell("svc power stayon true; wm dismiss-keyguard; settings put global hide_error_dialogs 1")
+    shell("; ".join(f"setprop log.tag.{tag} DEBUG" for tag in PACK_LOGS))
     subprocess.run(["adb", "install", "-r", apk], check=True)
     print("Android", shell("getprop ro.build.version.release").strip(), "yoğunluk", density)
 

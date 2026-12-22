@@ -232,7 +232,7 @@ class ScreenshotTest {
     @Test
     fun acilis() {
         val intro = Intro(done = false)
-        intro.takeOver(null, opened = false)
+        intro.takeOver()
         rule.setContent {
             LaunchedEffect(Unit) { intro.play() }
             CeviriTheme(Material.Yosun, ThemeChoice.Dark) {

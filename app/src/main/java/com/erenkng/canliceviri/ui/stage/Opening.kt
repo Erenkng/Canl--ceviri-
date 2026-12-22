@@ -80,17 +80,20 @@ class Intro(done: Boolean = true) {
     }
 
     /**
-     * Telefonun açılış ekranı kalkarken çağrılır.
+     * Perde kalkmadan önce uygulamanın logosu oradakinin tıpkısı olur.
      * @param logo oradaki logonun kutusu, dp
      * @param opened halkalar orada açıldı mı; Android 11 ve öncesinde duran bir resimdir
      */
-    fun takeOver(logo: Rect?, opened: Boolean) {
+    fun match(logo: Rect?, opened: Boolean) {
         if (!waiting) return
-        expect()
         this.logo = logo
-        // Animasyonun ilk karesini bekleme: perde kalktığı anda altında aynı logo olmalı.
         if (opened) clock = RING
+    }
+
+    /** Telefonun açılış ekranı kalktı, hareket buradan sürer. */
+    fun takeOver() {
         waiting = false
+        expect()
         handover.complete(Unit)
     }
 

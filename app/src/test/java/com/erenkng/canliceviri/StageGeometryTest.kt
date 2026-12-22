@@ -76,7 +76,7 @@ class StageGeometryTest {
         val screen = Size(384f, 832f)
         val r = stageRects(StageLayout.Stacked, Mode.Face, 384f, 832f, phone, null)
         val intro = Intro(done = false)
-        intro.takeOver(null, opened = false)
+        intro.takeOver()
         val upper = intro.grow(r.theirs, first = true, second = false, screen)
         val lower = intro.grow(r.mine, first = false, second = true, screen)
         assertEquals("iki çeyrek logonun ortasında buluşur", upper.bottomRight, lower.topLeft)

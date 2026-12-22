@@ -1,5 +1,6 @@
 package com.erenkng.canliceviri.ui
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.erenkng.canliceviri.Conversation
@@ -38,6 +39,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+private const val TAG = "CanliCeviri"
 
 class ConversationViewModel(
     private val translator: Translator,
@@ -463,7 +466,8 @@ class ConversationViewModel(
                 translateDraft()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(TAG, "${language.code} paketi inmedi", e)
                 setPack(language, Pack.Missing)
                 notify(Notice.DownloadFailed(language))
             }
@@ -541,7 +545,8 @@ class ConversationViewModel(
         translator.translate(text, from, to).takeIf { it.isNotBlank() }
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w(TAG, "${from.code}-${to.code} çevrilemedi", e)
         null
     }
 
