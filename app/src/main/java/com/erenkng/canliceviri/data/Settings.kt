@@ -24,6 +24,10 @@ data class Settings(
     val rotateOther: Boolean = true,
     /** Tanıtım bitti ya da atlandı. */
     val welcomed: Boolean = false,
+    /** Hazır gelen Amerikan İşaret Dili kelimeleri tanınsın mı. */
+    val signAsl: Boolean = true,
+    /** İşaretler ön kamerayla mı okunuyor. */
+    val signFront: Boolean = false,
 )
 
 interface SettingsStore {
@@ -45,6 +49,8 @@ class DataStoreSettings(private val context: Context) : SettingsStore {
         val autoSpeak = booleanPreferencesKey("auto_speak")
         val rotateOther = booleanPreferencesKey("rotate_other")
         val welcomed = booleanPreferencesKey("welcomed")
+        val signAsl = booleanPreferencesKey("sign_asl")
+        val signFront = booleanPreferencesKey("sign_front")
     }
 
     override val settings: Flow<Settings> = context.store.data.map(::read)
@@ -59,6 +65,8 @@ class DataStoreSettings(private val context: Context) : SettingsStore {
             autoSpeak = p[Keys.autoSpeak] ?: base.autoSpeak,
             rotateOther = p[Keys.rotateOther] ?: base.rotateOther,
             welcomed = p[Keys.welcomed] ?: base.welcomed,
+            signAsl = p[Keys.signAsl] ?: base.signAsl,
+            signFront = p[Keys.signFront] ?: base.signFront,
         )
     }
 
@@ -73,6 +81,8 @@ class DataStoreSettings(private val context: Context) : SettingsStore {
             p[Keys.autoSpeak] = next.autoSpeak
             p[Keys.rotateOther] = next.rotateOther
             p[Keys.welcomed] = next.welcomed
+            p[Keys.signAsl] = next.signAsl
+            p[Keys.signFront] = next.signFront
         }
     }
 }

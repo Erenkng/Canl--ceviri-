@@ -4,6 +4,7 @@
     <string name="mode_face">Karşılıklı</string>
     <string name="mode_listen">Dinle</string>
     <string name="mode_write">Çevir</string>
+    <string name="mode_sign">İşaret dili</string>
 
     <string name="stop_listening">Dinlemeyi bitir</string>
     <string name="change_language">Dili değiştir</string>
@@ -33,6 +34,44 @@
     <string name="pack_missing">İndirilmedi</string>
     <string name="pack_builtin">Hazır gelir</string>
     <string name="pack_delete">%1$s paketini sil</string>
+
+    <string name="sign_close">İşaret dilinden çık</string>
+    <string name="sign_flip">Öbür kameraya geç</string>
+    <string name="sign_camera">İşaretleri kamera okur</string>
+    <string name="sign_camera_info">Yalnızca bu bölüm açıkken bakar. Görüntü kaydedilmez ve telefondan çıkmaz.</string>
+    <string name="sign_camera_allow">Kameraya izin ver</string>
+    <string name="sign_opening">Hazırlanıyor</string>
+    <string name="sign_nobody">Yüz ve eller kadraja girsin</string>
+    <string name="sign_ready">Hazır, işaretleri bekliyor</string>
+    <string name="sign_broken">Kamera ya da el tanıma bu telefonda açılmadı</string>
+    <string name="sign_known_asl">ASL, %1$d işaret</string>
+    <string name="sign_known_both">ASL ve öğrettiğin %1$d işaret</string>
+    <string name="sign_known_mine">Öğrettiğin %1$d işaret</string>
+    <string name="sign_hint">İşaretler burada yazıya dökülür.</string>
+    <string name="sign_hint_empty">Henüz bildiği işaret yok. Önce birkaçını öğret.</string>
+    <string name="sign_which">Hangisi?</string>
+    <string name="sign_or">ya da</string>
+    <string name="sign_erase">Son kelimeyi sil</string>
+    <string name="sign_reply">Cevap ver</string>
+    <string name="sign_reply_label">Konuşarak cevap ver</string>
+    <string name="sign_reply_hint">Konuş, söylediklerin burada büyük yazıyla çıksın.</string>
+    <string name="sign_reply_talk">Konuş</string>
+    <string name="sign_forget">%1$s işaretini sil</string>
+    <string name="signs">İşaret sözlüğü</string>
+    <string name="signs_asl">Amerikan İşaret Dili (ASL)</string>
+    <string name="signs_asl_info">%1$d günlük kelime hazır gelir. Parmak alfabesini okumaz.</string>
+    <string name="signs_mine">Senin öğrettiklerin</string>
+    <string name="signs_mine_info">Türk İşaret Dili (TİD) için hazır kelime yok. Kullandığın her işareti üç kez göstererek öğretebilirsin.</string>
+    <string name="signs_hint">Anlamını yaz, örneğin merhaba</string>
+    <string name="signs_teach">Bu işareti öğret</string>
+    <string name="signs_teach_first">İşaret öğret</string>
+    <string name="lesson_title">“%1$s” işaretini göster</string>
+    <string name="lesson_info">Üç kez yap. Her seferinde elini indir ya da kısa bir an dur.</string>
+    <string name="lesson_unlike">Bu öncekine benzemedi. Aynı işareti bir daha yap.</string>
+    <string name="lesson_done">“%1$s” öğrenildi</string>
+    <string name="lesson_done_info">Şimdi dene, anlamı burada yazılsın.</string>
+    <string name="lesson_try">Dene</string>
+    <string name="lesson_more">Yeni işaret</string>
 
     <string name="settings">Ayarlar</string>
     <string name="languages">Diller</string>
@@ -94,6 +133,7 @@
     <string name="welcome_again">Tanıtımı yeniden izle</string>
 
     <string name="notice_mic_denied">Konuşmayı duymak için mikrofon izni gerekiyor.</string>
+    <string name="notice_camera_denied">İşaretleri okumak için kamera izni gerekiyor.</string>
     <string name="notice_open_settings">İzni aç</string>
     <string name="notice_no_recognizer">Telefonda konuşma tanıma yok. Google uygulamasını kur veya etkinleştir.</string>
     <string name="notice_speech_network">Konuşma tanıma internete ulaşamadı. Bağlantını kontrol et.</string>

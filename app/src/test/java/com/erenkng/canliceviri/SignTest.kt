@@ -1,0 +1,219 @@
+package com.erenkng.canliceviri
+
+import androidx.compose.runtime.MonotonicFrameClock
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import com.erenkng.canliceviri.engine.sign.FaceReader
+import com.erenkng.canliceviri.engine.sign.SignCutter
+import com.erenkng.canliceviri.engine.sign.SignFrame
+import com.erenkng.canliceviri.engine.sign.SignShape
+import com.erenkng.canliceviri.engine.sign.TaughtReader
+import com.erenkng.canliceviri.engine.sign.TaughtSign
+import com.erenkng.canliceviri.ui.sign.HandLight
+import com.erenkng.canliceviri.ui.sign.Mime
+import com.erenkng.canliceviri.ui.sign.pictureIn
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Kameradan gelen noktaların işarete, soruya ve ışığa dönüşmesi. */
+class SignTest {
+    private fun cut(signer: FakeSigner): List<List<SignFrame>> {
+        val cutter = SignCutter()
+        return signer.frames.mapNotNull(cutter::add)
+    }
+
+    private fun List<SignFrame>.length() = last().time - first().time
+
+    // Kesme
+
+    @Test
+    fun `isaret el kalkinca baslar, inince biter`() {
+        for (fps in listOf(10, 15, 30)) {
+            val signs = cut(FakeSigner(fps = fps).rest(600).sign(Motions.hello, 900).rest(800))
+            assertEquals("saniyede $fps kare", 1, signs.size)
+            assertTrue("${signs[0].length()} ms, saniyede $fps kare", signs[0].length() in 750..1300)
+        }
+    }
+
+    @Test
+    fun `art arda isaretler el inmeden de ayrilir`() {
+        val signs = cut(FakeSigner().rest(300).sign(Motions.water, lower = false).hold(Motions.water, 700).sign(Motions.thanks).rest(600))
+        assertEquals(2, signs.size)
+    }
+
+    @Test
+    fun `havada ya da kucakta duran el isaret sayilmaz`() {
+        assertEquals("kaldırılıp tutulan el tek işarettir", 1, cut(FakeSigner().rest(300).sign(Motions.water, lower = false).hold(Motions.water, 6000)).size)
+        assertEquals("beklerken inen el", 1, cut(FakeSigner().rest(300).sign(Motions.water, lower = false).hold(Motions.water, 900).shoot(300) { t -> Hand(0f, -0.42f + 1.9f * t, FloatArray(5)) to null }.rest(600)).size)
+        assertEquals(0, cut(FakeSigner().lap(4000)).size)
+    }
+
+    @Test
+    fun `telefonu tutan elin titremesi hareket sayilmaz`() {
+        fun signer() = FakeSigner(shake = 0.02f).rest(300)
+        assertEquals("havada duran el", 1, cut(signer().sign(Motions.water, lower = false).hold(Motions.water, 5000)).size)
+        assertEquals("ayrılan işaretler", 2, cut(signer().sign(Motions.water, lower = false).hold(Motions.water, 700).sign(Motions.thanks).rest(600)).size)
+    }
+
+    @Test
+    fun `agir yapilan isaret yarida kesilmez`() {
+        val signs = cut(FakeSigner().rest(300).sign(Motions.thanks, 2000).rest(600))
+        assertEquals(1, signs.size)
+        assertTrue("${signs[0].length()} ms", signs[0].length() > 1900)
+    }
+
+    @Test
+    fun `hic durmadan suren hareket de okunur`() {
+        val signs = cut(FakeSigner().rest(300).sign({ t -> Motions.hello(t * 8 % 1f) }, 9000).rest(600))
+        assertTrue("${signs.size}", signs.size >= 2)
+        assertTrue(signs.all { it.length() < 3700 })
+    }
+
+    @Test
+    fun `bir iki karede kaybolan el isareti bolmez`() {
+        val signer = FakeSigner().rest(300).sign(Motions.coffee, 1200).rest(600)
+        val lost = signer.frames.mapIndexed { i, f -> if (i % 9 == 4 || i % 9 == 5) SignFrame(f.time, f.points.copyOf().also { it.fill(Float.NaN, SignFrame.RIGHT_HAND * 3) }, f.ratio) else f }
+        val cutter = SignCutter()
+        assertEquals(1, lost.mapNotNull(cutter::add).size)
+    }
+
+    // Öğretilen işaret
+
+    private fun shape(motion: Motion, signer: FakeSigner, ms: Long) = SignShape.of(cut(signer.rest(300).sign(motion, ms).rest(600)).single())
+
+    private val teacher = Motions.all.map { (meaning, motion) ->
+        TaughtSign(meaning, List(3) { shape(motion, FakeSigner(seed = it + 1, x = 0.02f * it), 800L + 100 * it) })
+    }
+
+    private fun read(motion: Motion, signer: FakeSigner, ms: Long = 1000, known: List<TaughtSign> = teacher): List<Pair<String, Float>> {
+        val signs = cut(signer.rest(300).sign(motion, ms).rest(600))
+        if (signs.size != 1) return listOf("${signs.size} parça" to signs.sumOf { it.length() }.toFloat())
+        return runBlocking { TaughtReader { known }.read(signs[0]).map { it.word.turkish to it.chance } }
+    }
+
+    @Test
+    fun `ogretilen isaret baskasi baska uzaklikta ve hizda yapinca da taninir`() {
+        val people = listOf(
+            "aynı kişi" to { FakeSigner(seed = 9) },
+            "uzakta ve yanda" to { FakeSigner(span = 0.17f, x = -0.08f, y = 0.1f, seed = 10) },
+            "yakında" to { FakeSigner(span = 0.36f, y = 0.05f, seed = 11) },
+            "solak" to { FakeSigner(leftHanded = true, seed = 12) },
+            "saniyede 10 kare" to { FakeSigner(fps = 10, seed = 13) },
+        )
+        for ((who, signer) in people) for ((meaning, motion) in Motions.all) for (ms in listOf(650L, 1500L)) {
+            val found = read(motion, signer(), ms)
+            val name = "$who, $meaning, $ms ms: $found"
+            println(name)
+            assertEquals(name, meaning, found.firstOrNull()?.first)
+            assertTrue(name, found[0].second > 0.5f)
+        }
+    }
+
+    @Test
+    fun `ogretilmeyen isaret bilinenlerden biri sanilmaz`() {
+        assertEquals(emptyList<Any>(), read(Motions.strange, FakeSigner(seed = 20)))
+        for ((meaning, motion) in Motions.all) {
+            val others = teacher.filter { it.meaning != meaning }
+            val best = read(motion, FakeSigner(seed = 21), known = others).firstOrNull()
+            val right = read(motion, FakeSigner(seed = 21)).first()
+            assertTrue("$meaning: doğrusu $right, yanlışı $best", best == null || right.second > best.second + 0.05f)
+        }
+    }
+
+    // Yüz
+
+    private fun face(signer: FakeSigner) = FaceReader().also { reader -> signer.frames.forEach { reader.add(it, signing = false) } }
+
+    @Test
+    fun `kalkan ya da catilan kas soru demektir`() {
+        for (away in listOf(0.6f, -0.6f)) {
+            assertTrue("$away", face(FakeSigner().rest(1000).apply { brows = away }.rest(500)).asking)
+            assertFalse("bir anlık kıpırtı, $away", face(FakeSigner().rest(1000).apply { brows = away }.rest(150).apply { brows = 0f }.rest(500)).asking)
+        }
+        assertFalse("kaşı hep kalkık duran", face(FakeSigner().apply { brows = 0.5f }.rest(4000)).asking)
+    }
+
+    @Test
+    fun `iki yana sallanan bas hayir demektir`() {
+        fun nod(vararg turns: Float, each: Long = 200) = FakeSigner().rest(500).also { s -> turns.forEach { t -> s.turn = t; s.rest(each) } }
+        assertTrue(face(nod(0.2f, -0.2f, 0.2f, -0.2f)).refusing)
+        assertFalse("bir yana bakıp dönmek", face(nod(0.2f, 0f)).refusing)
+        assertFalse("ağır ağır etrafa bakmak", face(nod(0.2f, -0.2f, 0.2f, -0.2f, each = 900)).refusing)
+        val reader = face(nod(0.2f, -0.2f, 0.2f, -0.2f))
+        reader.nextSentence()
+        assertFalse("yeni cümle", reader.refusing)
+    }
+
+    // Işık
+
+    private val panel = Rect(8f, 36f, 376f, 527f)
+    private fun HandLight.on(now: Long) = fall(70, 150, 384f, 832f, panel, now)
+
+    @Test
+    fun `isik elin ustune duser, el gidince soner`() {
+        val signer = FakeSigner()
+        val light = HandLight(signer.frame(Hand(-0.4f, 0.2f, FloatArray(5)), null))
+        val heat = checkNotNull(light.on(1000)).copyOf()
+        val at = heat.indices.maxBy { heat[it] }.let { Offset((it % 70 + 0.5f) * 384 / 70, (it / 70 + 0.5f) * 832 / 150) }
+        assertTrue("$at", at.x in 90f..170f && at.y in 280f..400f)
+        light.frame = null
+        assertTrue(checkNotNull(light.on(1100)).max() in 0.4f..0.6f)
+        light.on(3000)
+        assertNull("sönünce çizim durur", light.on(3100))
+    }
+
+    @Test
+    fun `ekran cizilmese de sonen isik beklenmez`() = runTest {
+        val light = HandLight(FakeSigner().frame(Hand(-0.4f, 0.2f, FloatArray(5)), null))
+        light.on(1000)
+        var frames = 0
+        val clock = object : MonotonicFrameClock {
+            override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R {
+                check(++frames < 1000)
+                return onFrame(frames * 16_000_000L)
+            }
+        }
+        withContext(clock) { light.fade() }
+        assertTrue("$frames", frames in 50..80)
+    }
+
+    @Test
+    fun `isik goruntunun disina tasmaz`() {
+        for (wide in listOf(panel, Rect(414f, 36f, 812f, 732f), Rect(8f, 8f, 376f, 200f))) {
+            val picture = pictureIn(wide, 0.75f)
+            val light = HandLight(FakeSigner(x = -0.2f, y = 0.3f).frame(Hand(-0.5f, 0.5f, FloatArray(5)), Hand(0.6f, -1f, FloatArray(5))))
+            val heat = checkNotNull(light.fall(160, 150, 820f, 740f, wide, 1000))
+            for (i in heat.indices) if (heat[i] > 0f) {
+                val cell = Rect(Offset(i % 160 * 820f / 160, i / 160 * 740f / 150), androidx.compose.ui.geometry.Size(820f / 160, 740f / 150))
+                assertTrue("$wide $cell", picture.contains(cell.center) && cell.left >= picture.left - 0.01f && cell.bottom <= picture.bottom + 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun `goruntu panele sigar, eller kadrajdan cikacaksa kuculur`() {
+        assertEquals("telefon", panel, pictureIn(panel, 0.75f))
+        for (room in listOf(Rect(0f, 0f, 368f, 190f), Rect(0f, 0f, 390f, 690f), Rect(0f, 0f, 700f, 400f), Rect(0f, 0f, 390f, 390f))) for (ratio in listOf(0.75f, 4f / 3)) {
+            val at = pictureIn(room, ratio)
+            assertTrue("$room $ratio: $at", at.left >= 0 && at.top >= 0 && at.right <= room.right && at.bottom <= room.bottom)
+            val sides = at.width / at.height / ratio
+            assertTrue("yanlardan en çok beşte biri kırpılır: $room $ratio $sides", sides > 0.79f)
+        }
+    }
+
+    @Test
+    fun `ornek kisi hep kadrajda kalir`() {
+        for (tenth in 0..300) {
+            val frame = Mime.at(tenth / 10f)
+            for (p in 0 until SignFrame.COUNT) if (frame.sees(p)) {
+                assertTrue("$tenth $p", frame.points[p * 3] in 0f..1f && frame.points[p * 3 + 1] in 0f..1f)
+            }
+        }
+    }
+}

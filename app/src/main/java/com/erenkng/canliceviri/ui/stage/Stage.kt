@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -30,7 +31,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -39,6 +42,12 @@ import com.erenkng.canliceviri.Conversation
 import com.erenkng.canliceviri.Language
 import com.erenkng.canliceviri.Mode
 import com.erenkng.canliceviri.Side
+import com.erenkng.canliceviri.ui.sign.CameraPanel
+import com.erenkng.canliceviri.ui.sign.CaptionPanel
+import com.erenkng.canliceviri.ui.sign.HandLight
+import com.erenkng.canliceviri.ui.sign.Sight
+import com.erenkng.canliceviri.ui.sign.SignStage
+import com.erenkng.canliceviri.ui.sign.SignState
 import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.SmoothCorners
 import kotlin.math.max
@@ -70,8 +79,8 @@ class StageActions(
 enum class CoverState { Unsupported, Available, Active }
 
 /**
- * Tek ekran, üç kullanım. Modlar ayrı sayfa değildir: aynı iki panel yer değiştirir,
- * katlanır ekranda da aynı parçalar kıvrıma göre dizilir.
+ * Tek ekran, dört kullanım. İlk üçü ayrı sayfa değildir: aynı iki panel yer değiştirir, katlanır ekranda da
+ * aynı parçalar kıvrıma göre dizilir. İşaret bölümünde karşındakinin yerinde kamera durur.
  */
 @Composable
 fun Stage(
@@ -86,29 +95,61 @@ fun Stage(
     modifier: Modifier = Modifier,
     intro: Intro = Intro.Done,
     reveal: () -> Float = { 1f },
-) = Halves(
-    state.mode, insets, fold, multiWindow, state.listening?.lightSide(state.mode), level, modifier, intro, reveal,
-    cover = { opening -> CoverScreen(state, Modifier.fillMaxSize(), opening, intro) },
-    bar = { ModeBar(state.mode, actions, cover) },
-    notice = { NoticeBar(state.notice, actions, it) },
-    theirs = { layout ->
-        Swap(state.mode) { mode ->
-            when (mode) {
-                Mode.Face -> Turned(rotateOther && layout == StageLayout.Stacked) { FacePanel(Side.Theirs, state, level, actions) }
-                // Telefonda dinlerken tek panel kalır; kapanan panele yeni bir şey yazma.
-                Mode.Listen -> if (layout != StageLayout.Stacked) ListenSource(state, level, actions)
-                Mode.Write -> WriteResult(state, actions)
+    sign: SignStage = SignStage(),
+) {
+    val signing = state.mode == Mode.Sign
+    // İşaret bölümü ayrı bir ekrandır: paneller oraya kayarak değil, hazır gelir. Geçişi [Iris] gösterir.
+    key(signing) {
+        Halves(
+            state.mode, insets, fold, multiWindow,
+            speaking = if (signing) Side.Theirs.takeIf { sign.state.sight == Sight.Signing } else state.listening?.lightSide(state.mode),
+            voice = if (signing) sign.motion else level,
+            modifier, intro, reveal, burst = rememberSpark(sign.state),
+            camera = { if (signing) sign.camera?.invoke() },
+            hands = sign.light,
+            cover = { opening -> CoverScreen(state, Modifier.fillMaxSize(), opening, intro) },
+            bar = { ModeBar(state.mode, actions, cover) },
+            notice = { NoticeBar(state.notice, actions, it) },
+            theirs = { layout ->
+                Swap(state.mode) { mode ->
+                    when (mode) {
+                        Mode.Face -> Turned(rotateOther && layout == StageLayout.Stacked) { FacePanel(Side.Theirs, state, level, actions) }
+                        // Telefonda dinlerken tek panel kalır; kapanan panele yeni bir şey yazma.
+                        Mode.Listen -> if (layout != StageLayout.Stacked) ListenSource(state, level, actions)
+                        Mode.Write -> WriteResult(state, actions)
+                        Mode.Sign -> CameraPanel(sign, small = layout == StageLayout.Compact)
+                    }
+                }
+            },
+        ) { layout, alone ->
+            Swap(state.mode) { mode ->
+                when (mode) {
+                    Mode.Face -> FacePanel(Side.Mine, state, level, actions, both = layout == StageLayout.Compact)
+                    Mode.Listen -> ListenPanel(state, level, actions, talk = alone)
+                    Mode.Write -> WritePanel(state, level, actions, compact = layout == StageLayout.Compact)
+                    Mode.Sign -> CaptionPanel(sign, small = layout == StageLayout.Compact)
+                }
             }
         }
-    },
-) { layout, alone ->
-    Swap(state.mode) { mode ->
-        when (mode) {
-            Mode.Face -> FacePanel(Side.Mine, state, level, actions, both = layout == StageLayout.Compact)
-            Mode.Listen -> ListenPanel(state, level, actions, talk = alone)
-            Mode.Write -> WritePanel(state, level, actions, compact = layout == StageLayout.Compact)
-        }
     }
+}
+
+/** Bir işaret okununca ya da öğrenilince ışık bütün kenarlarda bir an çakar, telefon hafifçe tıklar. */
+@Composable
+private fun rememberSpark(sign: SignState): () -> Float {
+    val spark = remember { Animatable(0f) }
+    val haptics = LocalHapticFeedback.current
+    val read = sign.words.size + (sign.lesson?.samples?.size ?: 0)
+    val seen = remember { intArrayOf(read) }
+    LaunchedEffect(read) {
+        val more = read > seen[0]
+        seen[0] = read
+        if (!more) return@LaunchedEffect
+        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+        spark.animateTo(0.5f, tween(110))
+        spark.animateTo(0f, tween(640))
+    }
+    return { spark.value }
 }
 
 /**
@@ -117,6 +158,8 @@ fun Stage(
  *
  * @param reveal panellerin içindekilerin görünürlüğü; zemin ve ışık bundan etkilenmez
  * @param burst ışığın bütün kenarlardaki parlaması, 0 ile 1 arası
+ * @param camera karşındakinin panelini kaplayan görüntü; kenar ışığı onun da üstüne düşer
+ * @param hands görüntüdeki ellerin üstüne düşen ışık
  * @param mine ikinci değer, tek panel göründüğünü söyler
  */
 @Composable
@@ -131,6 +174,8 @@ internal fun Halves(
     intro: Intro,
     reveal: () -> Float,
     burst: () -> Float = { 0f },
+    camera: @Composable () -> Unit = {},
+    hands: HandLight? = null,
     cover: @Composable (opening: () -> Float) -> Unit,
     bar: @Composable () -> Unit,
     notice: @Composable (Modifier) -> Unit,
@@ -167,9 +212,12 @@ internal fun Halves(
     val mineAt = { intro.grow(unfold(settledMine, hinge, layout, opening()), wide || alone, !wide || alone, screen) }
     val theirsAt = { intro.grow(unfold(settledTheirs, hinge, layout, opening()), !wide, wide, screen) }
 
-    Backdrop(mineAt, theirsAt, speaking, voice, wide, Modifier.fillMaxSize(), { max(flash(opening()), burst()) }, intro)
+    Backdrop(
+        mineAt, theirsAt, speaking, voice, wide, Modifier.fillMaxSize(), { max(flash(opening()), burst()) }, intro,
+        camera = { Panel(theirsAt, { settledTheirs }, Modifier.graphicsLayer { alpha = shown() }, camera) }, hands,
+    )
 
-    if (layout != StageLayout.Compact) {
+    if (layout != StageLayout.Compact || mode == Mode.Sign) {
         Panel(theirsAt, { settledTheirs }, Modifier.graphicsLayer { alpha = shown() }) { theirs(layout) }
     }
     Panel(mineAt, { settledMine }, Modifier.graphicsLayer { alpha = shown() }) { mine(layout, alone) }

@@ -1,11 +1,15 @@
-"""Derlenen APK'yı açık duran sanal telefonda dener: açılış, tanıtım, gerçek çeviri.
+"""Derlenen APK'yı açık duran sanal telefonda dener: açılış, tanıtım, gerçek çeviri, işaret bölümü.
 
 Açılışta telefonun çizdiği logo ile uygulamanın çizdiği logo aynı yerde ve aynı boyda olmalı;
 bunu ekran kaydının karelerinden ölçer. Kayıtlar ve son ekran çıktı klasöründe kalır.
 
+İşaret bölümü için arka kamera sanal odayı göstermeli, odanın duvarında da bir insan resmi asılı olmalı:
+emulator -camera-back virtualscene -virtualscene-poster wall=insan.jpg
+
 Kullanım: python3 tools/telefonda_dene.py uygulama.apk çıktı-klasörü
-Gerekenler: adb, opencv-python-headless
+Gerekenler: adb, opencv-python-headless, ANDROID_HOME
 """
+import os
 import re
 import subprocess
 import sys
@@ -21,6 +25,7 @@ STYLES = Path(__file__).parent.parent / "app/src/main/res/values/acilis.xml"
 FULL = (2 * 286 + 92) * 288 / 1536  # acilis_logosu.xml içindeki açılmış logonun boyu, dp
 HOME = "^Yapıştır$"  # uygulama Çevir bölümüyle açılır; bu düğme Türkçe paketi inince gelir
 PACK_LOGS = ("TranslateDLManager", "TranslateModelLoader", "RemoteModelFileManager")  # dil paketini indiren kütüphane
+WALK = Path(os.environ["ANDROID_HOME"]) / "emulator/resources/macros/Walk_to_image_room"  # kamerayı duvardaki resmin önüne götürür
 problems = []  # açılıştaki kusurlar; kalan adımlar yine denensin diye sonda bildirilir
 
 
@@ -265,6 +270,19 @@ def main():
     tap("^Hazır cümleler$")
     tap("^Tuvalet nerede")
     print("  çevirisi:", find("[Tt]oilet|[Bb]athroom|[Rr]estroom", 60)[0], flush=True)
+    shell("input keyevent BACK")
+
+    print("\nİşaret bölümü", flush=True)
+    tap("^İşaret dili$")
+    tap("^Kameraya izin ver$")
+    tap("com.android.permissioncontroller:id/permission_allow_foreground_only_button")
+    print("  boş oda:", find("^(Yüz ve eller kadraja girsin|Hazır, işaretleri bekliyor)$", 90)[0], flush=True)
+    walk = subprocess.run(["adb", "emu", "automation", "play", str(WALK)], capture_output=True, text=True)
+    if "OK" not in walk.stdout.split():
+        fail(f"Sanal kamera yürütülemedi: {walk.stdout}{walk.stderr}")
+    print("  resmin önü:", find("^Hazır, işaretleri bekliyor$", 90)[0], flush=True)
+    time.sleep(15)
+    print(shell("logcat -d -v time -s CanliCeviri"), flush=True)
 
     crash = shell("logcat -d -b crash")
     if APP in crash:

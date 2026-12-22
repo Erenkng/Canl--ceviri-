@@ -6,16 +6,22 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.erenkng.canliceviri.data.DataStoreSettings
 import com.erenkng.canliceviri.data.SqliteHistoryStore
 import com.erenkng.canliceviri.data.SqlitePhraseStore
+import com.erenkng.canliceviri.data.SqliteSignStore
 import com.erenkng.canliceviri.engine.AndroidSpeechEngine
 import com.erenkng.canliceviri.engine.AndroidVoice
 import com.erenkng.canliceviri.engine.MlKitLanguageSpotter
 import com.erenkng.canliceviri.engine.MlKitTranslator
+import com.erenkng.canliceviri.engine.sign.NoSigns
+import com.erenkng.canliceviri.engine.sign.SignEye
 import com.erenkng.canliceviri.ui.ConversationViewModel
+import com.erenkng.canliceviri.ui.sign.SignViewModel
 
 class CeviriApp : Application() {
     private val history by lazy { SqliteHistoryStore(this) }
     private val phrases by lazy { SqlitePhraseStore(this) }
+    private val signs by lazy { SqliteSignStore(this) }
     private val settings by lazy { DataStoreSettings(this) }
+    val eye by lazy { SignEye(this) }
 
     val viewModels = viewModelFactory {
         initializer {
@@ -24,5 +30,6 @@ class CeviriApp : Application() {
                 history, phrases, settings,
             )
         }
+        initializer { SignViewModel(eye.frames, NoSigns, signs, MlKitTranslator(), settings) }
     }
 }

@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -48,7 +51,12 @@ android {
 
     buildFeatures { compose = true }
     androidResources { localeFilters += "tr" }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    androidResources { noCompress += "task" }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // APK elden indirildiği için kitaplıklar sıkıştırılır: indirme yarı yarıya küçülür.
+        jniLibs.useLegacyPackaging = true
+    }
 
     testOptions.unitTests {
         isIncludeAndroidResources = true
@@ -63,6 +71,43 @@ android {
 }
 
 kotlin { jvmToolchain(21) }
+
+val signModels = tasks.register<DownloadModels>("isaretModelleri") {
+    files.put(
+        "isaret/govde.task",
+        "https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/1/holistic_landmarker.task" +
+            "#e2dab61191e2dcd0a15f943d8e3ed1dce13c82dfa597b9dd39f562975a50c3f8",
+    )
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(signModels, DownloadModels::output) }
+
+/** Büyük modelleri depoda tutmak yerine derlerken indirir. Adresin sonundaki SHA-256 tutmazsa derleme durur. */
+@CacheableTask
+abstract class DownloadModels : DefaultTask() {
+    @get:Input
+    abstract val files: MapProperty<String, String>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun download() {
+        val root = output.get().asFile
+        root.deleteRecursively()
+        files.get().forEach { (name, address) ->
+            val (url, wanted) = address.split("#")
+            val bytes = URI(url).toURL().openStream().use { it.readBytes() }
+            val found = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            check(found == wanted) { "$name beklenen dosya değil: $found" }
+            root.resolve(name).apply { parentFile.mkdirs() }.writeBytes(bytes)
+        }
+    }
+}
+
+configurations.implementation {
+    // Modelleri mağazadan indirmek için; bizimkiler uygulamanın içinde.
+    exclude("com.google.android.play", "ai-delivery")
+}
 
 dependencies {
     implementation(platform(libs.compose.bom))
@@ -80,6 +125,15 @@ dependencies {
     implementation(libs.coroutines.play)
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose)
+    implementation(libs.mediapipe.vision) {
+        // Yalnız başka görevlerde kullanılıyor, uygulamayı onlarca MB büyütürdü.
+        exclude("com.google.ai.edge.litertlm")
+        exclude("com.google.ai.edge.litert", "litert-gpu")
+    }
+    implementation(libs.litert)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

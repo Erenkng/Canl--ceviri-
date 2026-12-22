@@ -217,7 +217,7 @@ internal fun MaterialTile(material: Material, on: Boolean, modifier: Modifier, s
 }
 
 @Composable
-private fun Toggle(title: String, info: String, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, info: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().clip(Inner).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 4.dp, vertical = 10.dp),
@@ -342,11 +342,11 @@ fun HistoryContent(turns: List<Turn>, onDelete: (Long) -> Unit, onClear: () -> U
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f).padding(vertical = 12.dp), Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            "${DateFormat.getTimeFormat(context).format(Date(turn.at))}, ${turn.from.title} → ${turn.to.title}",
-                            color = p.muted, style = Type.Label,
-                        )
-                        Text(turn.source, color = p.muted, style = Type.Body)
+                        // İşaretten yazıya dökülen ve ona verilen cevap tek dildedir.
+                        val spoken = turn.from == turn.to
+                        val languages = if (spoken) stringResource(R.string.mode_sign) else "${turn.from.title} → ${turn.to.title}"
+                        Text("${DateFormat.getTimeFormat(context).format(Date(turn.at))}, $languages", color = p.muted, style = Type.Label)
+                        if (!spoken) Text(turn.source, color = p.muted, style = Type.Body)
                         Text(turn.translated, color = p.ink, style = Type.Button)
                     }
                     if (asking == turn.id) ConfirmDelete { asking = null; onDelete(turn.id) }

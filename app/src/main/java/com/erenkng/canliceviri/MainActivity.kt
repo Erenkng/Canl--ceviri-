@@ -26,6 +26,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,8 +40,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -60,6 +63,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.erenkng.canliceviri.data.Settings
+import com.erenkng.canliceviri.data.ThemeChoice
 import com.erenkng.canliceviri.ui.ConversationViewModel
 import com.erenkng.canliceviri.ui.sheet.HistoryContent
 import com.erenkng.canliceviri.ui.sheet.LanguageContent
@@ -68,27 +72,43 @@ import com.erenkng.canliceviri.ui.sheet.PhrasesContent
 import com.erenkng.canliceviri.ui.sheet.SettingsActions
 import com.erenkng.canliceviri.ui.sheet.SettingsContent
 import com.erenkng.canliceviri.ui.sheet.Sheet
+import com.erenkng.canliceviri.ui.sheet.SignSheetActions
+import com.erenkng.canliceviri.ui.sheet.SignsContent
+import com.erenkng.canliceviri.ui.sign.CameraView
+import com.erenkng.canliceviri.ui.sign.HandLight
+import com.erenkng.canliceviri.ui.sign.SignActions
+import com.erenkng.canliceviri.ui.sign.SignStage
+import com.erenkng.canliceviri.ui.sign.SignViewModel
 import com.erenkng.canliceviri.ui.stage.CoverPresenter
 import com.erenkng.canliceviri.ui.stage.CoverScreen
 import com.erenkng.canliceviri.ui.stage.CoverState
 import com.erenkng.canliceviri.ui.stage.Fold
 import com.erenkng.canliceviri.ui.stage.Insets
 import com.erenkng.canliceviri.ui.stage.Intro
+import com.erenkng.canliceviri.ui.stage.Iris
+import com.erenkng.canliceviri.ui.stage.ReplyScreen
 import com.erenkng.canliceviri.ui.stage.ShowScreen
 import com.erenkng.canliceviri.ui.stage.Stage
 import com.erenkng.canliceviri.ui.stage.StageActions
+import com.erenkng.canliceviri.ui.stage.photo
 import com.erenkng.canliceviri.ui.theme.CeviriTheme
 import com.erenkng.canliceviri.ui.theme.LocalPalette
 import com.erenkng.canliceviri.ui.welcome.Microphone
 import com.erenkng.canliceviri.ui.welcome.Welcome
 import com.erenkng.canliceviri.ui.welcome.WelcomeActions
 import com.erenkng.canliceviri.ui.welcome.WelcomeStep
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private enum class Panel { None, Settings, Mine, Theirs, WriteFrom, WriteTo, PhraseLanguage, History, Phrases }
+private enum class Panel { None, Settings, Mine, Theirs, WriteFrom, WriteTo, PhraseLanguage, History, Phrases, Signs }
+
+/** Uygulama simgesinin kısayolundan gelir, res/xml/kisayollar.xml içindekiyle aynı olmalı. */
+private const val ACTION_SIGNS = "com.erenkng.canliceviri.ISARET"
 
 class MainActivity : ComponentActivity() {
     private val vm: ConversationViewModel by viewModels { (application as CeviriApp).viewModels }
+    private val signs: SignViewModel by viewModels { (application as CeviriApp).viewModels }
 
     /** Başka uygulamalardan gelen metinlerin sayısı. */
     private var arrived by mutableIntStateOf(0)
@@ -109,13 +129,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { vm.settings.value == null }
         // Metin paylaşan kişi çevirisini bekliyor: ona açılışı izletme.
-        val intro = Intro(done = savedInstanceState != null || openShared(intent))
+        val intro = Intro(done = savedInstanceState != null || openShared(intent) || openSigns(intent))
         if (intro.running) splash.setOnExitAnimationListener { handOver(it, intro) }
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
+            val state by vm.state.collectAsStateWithLifecycle()
             settings?.let { s ->
                 LaunchedEffect(intro) { intro.play() }
-                CeviriTheme(s.material, s.theme) { Screen(s, intro) }
+                // Kamera karanlıkta daha iyi görülür: işaret bölümü her temada koyudur.
+                CeviriTheme(s.material, if (state.mode == Mode.Sign) ThemeChoice.Dark else s.theme) { Screen(s, state, intro) }
             }
         }
     }
@@ -142,8 +164,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (!openShared(intent)) vm.enter()
+        if (!openShared(intent) && !openSigns(intent)) vm.enter()
     }
+
+    /** Simgeye uzun basınca çıkan "İşaret dili" kısayolu. */
+    private fun openSigns(intent: Intent) = (intent.action == ACTION_SIGNS).also { if (it) vm.openSign() }
 
     private fun openShared(intent: Intent): Boolean {
         val text = when (intent.action) {
@@ -166,8 +191,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Screen(settings: Settings, intro: Intro) {
-        val state by vm.state.collectAsStateWithLifecycle()
+    private fun Screen(settings: Settings, state: Conversation, intro: Intro) {
         val level by vm.level.collectAsStateWithLifecycle()
         val phrases by vm.phrases.collectAsStateWithLifecycle()
         val past by vm.past.collectAsStateWithLifecycle()
@@ -194,9 +218,10 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(settings.material, settings.theme) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setSplashScreenTheme(settings.material.launch(settings.theme))
         }
-        LaunchedEffect(state.listening) {
+        val awake = state.listening != null || state.mode == Mode.Sign
+        LaunchedEffect(awake) {
             val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-            if (state.listening != null) window.addFlags(flag) else window.clearFlags(flag)
+            if (awake) window.addFlags(flag) else window.clearFlags(flag)
         }
 
         var waiting by remember { mutableStateOf<Side?>(null) }
@@ -205,20 +230,30 @@ class MainActivity : ComponentActivity() {
             waiting = null
             if (!granted) vm.notify(Notice.MicDenied) else if (side != null) vm.toggleListening(side)
         }
+        val talk = { side: Side ->
+            if (allowed(Manifest.permission.RECORD_AUDIO)) {
+                vm.toggleListening(side)
+            } else {
+                waiting = side
+                askMic.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+
+        val front by rememberUpdatedState(settings.signFront)
+        val light = remember { HandLight { front } }
+        val iris = remember { Iris(light) }
+        val density = LocalDensity.current.density
+        val setMode = { mode: Mode ->
+            if (mode == Mode.Sign) scope.launch { keyboard?.hide(); iris.turn(false, density, window::photo) { vm.setMode(mode) } } else vm.setMode(mode)
+        }
+        val leaveSign = { scope.launch { iris.turn(true, density, window::photo) { vm.leaveSign() } }; Unit }
 
         val actions = remember {
             StageActions(
-                talk = { side ->
-                    if (micAllowed()) {
-                        vm.toggleListening(side)
-                    } else {
-                        waiting = side
-                        askMic.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                },
+                talk = talk,
                 download = vm::download,
                 pickLanguage = { panel = if (it == Side.Mine) Panel.Mine else Panel.Theirs },
-                setMode = vm::setMode,
+                setMode = { setMode(it) },
                 pickWriteLanguage = { source -> panel = if (source) Panel.WriteFrom else Panel.WriteTo },
                 openSettings = { panel = Panel.Settings },
                 openPhrases = { panel = Panel.Phrases },
@@ -252,7 +287,14 @@ class MainActivity : ComponentActivity() {
         val stageShown by welcome.animateFloat({ if (targetState) tween(150) else tween(320, 170) }, label = "uygulama") { if (it) 0f else 1f }
         val welcomeShown by welcome.animateFloat({ if (targetState) tween(320, 170) else tween(150) }, label = "tanıtım") { if (it) 1f else 0f }
         if (!welcome.currentState || !welcome.targetState) {
-            Stage(state, { level }, actions, stageInsets(), fold, isInMultiWindowMode, settings.rotateOther, coverState, intro = intro, reveal = { stageShown })
+            val sign = signStage(settings, state, light, iris, busy = panel != Panel.None, talk, leaveSign) { panel = Panel.Signs }
+            Box(with(iris) { Modifier.fillMaxSize().follow() }) {
+                Stage(
+                    state, { level }, actions, stageInsets(), fold, isInMultiWindowMode, settings.rotateOther, coverState,
+                    intro = intro, reveal = { stageShown }, sign = sign,
+                )
+                iris.Curtain()
+            }
         }
         welcome.AnimatedVisibility({ it }, enter = fadeIn(tween(420)), exit = fadeOut(tween(420))) {
             FirstRun(state, actions, fold, intro) { welcomeShown }
@@ -266,9 +308,31 @@ class MainActivity : ComponentActivity() {
             ShowScreen(turn.translated, turn.to, { vm.speak(turn.translated, turn.to) }, { showing = null }, state.notice, actions)
         }
 
+        var lastReply by remember { mutableStateOf("") }
+        LaunchedEffect(state.reply) { state.reply?.let { lastReply = it } }
+        AnimatedVisibility(state.reply != null, enter = fadeIn(), exit = fadeOut()) {
+            BackHandler(onBack = vm::closeReply)
+            ReplyScreen(
+                state.reply ?: lastReply, state.mine, state.listening == Side.Mine, { level }, { talk(Side.Mine) }, vm::closeReply, state.notice, actions,
+            )
+        }
+
         val close = { panel = Panel.None }
         when (panel) {
             Panel.None -> Unit
+            Panel.Signs -> Sheet(close) {
+                val signState by signs.state.collectAsStateWithLifecycle()
+                SignsContent(
+                    signState, signs.ready,
+                    remember {
+                        SignSheetActions(
+                            useAsl = { on -> vm.change { it.copy(signAsl = on) } },
+                            teach = { meaning -> signs.teach(meaning); close() },
+                            forget = signs::forget,
+                        )
+                    },
+                )
+            }
             Panel.Settings -> Sheet(close) {
                 SettingsContent(
                     settings, state,
@@ -320,13 +384,61 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** İşaret bölümünün parçaları. [busy]: önünde açık bir sayfa var, o sırada görülenler işaret sayılmaz. */
+    @Composable
+    private fun signStage(
+        settings: Settings, state: Conversation, light: HandLight, iris: Iris, busy: Boolean, talk: (Side) -> Unit, close: () -> Unit, openSigns: () -> Unit,
+    ): SignStage {
+        val signState by signs.state.collectAsStateWithLifecycle()
+        val on = state.mode == Mode.Sign
+        val front by rememberUpdatedState(settings.signFront)
+        LaunchedEffect(on, busy, state.reply) { signs.watch(on && !busy && state.reply == null) }
+        LaunchedEffect(Unit) { signs.said.collect(vm::signed) }
+        BackHandler(on) { if (signState.lesson != null) signs.endLesson() else close() }
+
+        var camera by remember { mutableStateOf(allowed(Manifest.permission.CAMERA)) }
+        // İzin, telefonun ayarlarından açılıp dönülmüş olabilir.
+        LifecycleResumeEffect(Unit) {
+            camera = allowed(Manifest.permission.CAMERA)
+            onPauseOrDispose { }
+        }
+        val ask = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+            camera = granted
+            if (!granted) vm.notify(Notice.CameraDenied)
+        }
+        LaunchedEffect(on, camera) {
+            when {
+                !on -> light.fade()
+                camera -> signs.frame.collectLatest { if (it != null) light.frame = it else light.fade() }
+                else -> light.mime()
+            }
+        }
+        val actions = remember {
+            SignActions(
+                close = close,
+                flip = { vm.change { it.copy(signFront = !it.signFront) } },
+                openSigns = { signs.endLesson(); openSigns() },
+                allowCamera = { ask.launch(Manifest.permission.CAMERA) },
+                choose = signs::choose,
+                erase = signs::erase,
+                speak = { vm.speak(it, vm.state.value.mine) },
+                reply = { talk(Side.Mine) },
+                endLesson = signs::endLesson,
+            )
+        }
+        val view: @Composable () -> Unit = remember {
+            { CameraView(front, (application as CeviriApp).eye, signs::broken) { snapshotFlow { iris.turning }.first { !it } } }
+        }
+        return SignStage(signState, actions, light, { signs.motion }, view.takeIf { camera })
+    }
+
     @Composable
     private fun FirstRun(state: Conversation, actions: StageActions, fold: Fold?, intro: Intro, reveal: () -> Float) {
         var step by rememberSaveable { mutableStateOf(WelcomeStep.Hello) }
-        var microphone by remember { mutableStateOf(if (micAllowed()) Microphone.Allowed else Microphone.NotAsked) }
+        var microphone by remember { mutableStateOf(if (allowed(Manifest.permission.RECORD_AUDIO)) Microphone.Allowed else Microphone.NotAsked) }
         // İzin, telefonun ayarlarından açılıp dönülmüş olabilir.
         LifecycleResumeEffect(Unit) {
-            if (micAllowed()) microphone = Microphone.Allowed
+            if (allowed(Manifest.permission.RECORD_AUDIO)) microphone = Microphone.Allowed
             onPauseOrDispose { }
         }
         val ask = rememberLauncherForActivityResult(RequestPermission()) { microphone = if (it) Microphone.Allowed else Microphone.Denied }
@@ -342,7 +454,7 @@ class MainActivity : ComponentActivity() {
         Welcome(state, step, microphone, welcome, actions, stageInsets(), fold, isInMultiWindowMode, intro = intro, reveal = reveal)
     }
 
-    private fun micAllowed() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    private fun allowed(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     @Composable
     private fun stageInsets(): Insets {

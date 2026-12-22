@@ -1,5 +1,6 @@
 <resources>
     <color name="acilis">#DDE3DC</color>
+    <color name="kisayol_zemini">#2F5A3C</color>
     <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/acilis</item>
         <item name="android:windowLightStatusBar">true</item>

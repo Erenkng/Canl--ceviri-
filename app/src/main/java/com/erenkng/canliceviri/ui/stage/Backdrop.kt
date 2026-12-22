@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.erenkng.canliceviri.Side
+import com.erenkng.canliceviri.ui.sign.HandLight
 import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.LocalMaterial
 import com.erenkng.canliceviri.ui.theme.LocalPalette
@@ -44,7 +45,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.isActive
 
-/** Zemin, iki panelin yüzeyi ve üstlerindeki kenar ışığı. Yazılar ve düğmeler bunun üstüne gelir. */
+/**
+ * Zemin, iki panelin yüzeyi ve üstlerindeki kenar ışığı. Yazılar ve düğmeler bunun üstüne gelir.
+ *
+ * @param camera panellerin üstünde, ışığın altında kalan görüntü
+ * @param hands karşıdakinin panelinde ellere düşen ışık
+ */
 @Composable
 fun Backdrop(
     mine: () -> Rect,
@@ -55,6 +61,8 @@ fun Backdrop(
     modifier: Modifier = Modifier,
     burst: () -> Float = { 0f },
     intro: Intro = Intro.Done,
+    camera: @Composable () -> Unit = {},
+    hands: HandLight? = null,
 ) {
     val palette = LocalPalette.current
     val material = LocalMaterial.current
@@ -68,11 +76,14 @@ fun Backdrop(
 
     Canvas(modifier) {
         val shown = intro.surface
-        val (m, t) = mine() to theirs()
         drawRect(ground)
-        panel(path, t, theirsColor, shown)
-        panel(path, m, mineColor, shown)
-        painter.draw(this, glow, palette.dark, light(wide).flare(shown, max(intro.burst, burst())))
+        panel(path, theirs(), theirsColor, shown)
+        panel(path, mine(), mineColor, shown)
+    }
+    camera()
+    Canvas(modifier) {
+        val (m, t) = mine() to theirs()
+        painter.draw(this, glow, palette.dark, light(wide).flare(intro.surface, max(intro.burst, burst())), hands, t)
         if (intro.running) {
             val screen = size / density
             when {
@@ -157,11 +168,11 @@ private class LightPainter {
 
     private class Frame(val glow: Bitmap, val dots: Bitmap)
 
-    fun draw(scope: DrawScope, glow: List<State<Color>>, dark: Boolean, state: LightState) = with(scope) {
+    fun draw(scope: DrawScope, glow: List<State<Color>>, dark: Boolean, state: LightState, hands: HandLight?, panel: Rect) = with(scope) {
         if (this@LightPainter.size != size) build(size, this)
         val light = light ?: return@with
         for (i in colors.indices) colors[i] = glow[i].value.toArgb() and 0xFFFFFF
-        light.render(state, colors, dark)
+        light.render(state, colors, dark, hands?.fall(light.columns, light.rows, size.width / density, size.height / density, panel))
         // Sırayla dönmek, ekran kartının okuduğu görüntünün üstüne yazmayı önler.
         val frame = frames[next]
         next = (next + 1) % frames.size

@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -75,7 +76,7 @@ import kotlinx.coroutines.delay
 private fun TextStyle.inLanguage(language: Language) = copy(localeList = LocaleList(language.tag))
 
 @Composable
-private fun PanelColumn(listOnTop: Boolean = false, content: @Composable ColumnScope.() -> Unit) = Column(
+internal fun PanelColumn(listOnTop: Boolean = false, content: @Composable ColumnScope.() -> Unit) = Column(
     // Liste panelin üst kenarına kadar uzanır; balonlar yuvarlak köşenin altından kayar.
     Modifier.fillMaxSize().padding(horizontal = Corners.PanelInset)
         .padding(top = if (listOnTop) 0.dp else Corners.PanelInset, bottom = Corners.PanelInset),
@@ -223,7 +224,7 @@ private fun ListenButton(state: Conversation, level: () -> Float, actions: Stage
     Talk(Side.Theirs, state, level, actions, stringResource(R.string.listen_to, state.theirs.title))
 
 @Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) = Box(
+internal fun Hint(text: String, modifier: Modifier = Modifier) = Box(
     modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), Alignment.BottomStart,
 ) { Text(text, color = LocalPalette.current.muted, style = Type.Title) }
 
@@ -323,27 +324,22 @@ fun WriteResult(state: Conversation, actions: StageActions) = PanelColumn {
 // Çubuk
 
 @Composable
-fun ModeBar(mode: Mode, actions: StageActions, cover: CoverState) {
+fun ModeBar(mode: Mode, actions: StageActions, cover: CoverState) = BoxWithConstraints(
+    Modifier.fillMaxSize().clip(SmoothCorners(Corners.Bar)).background(LocalPalette.current.other).padding(Corners.BarInset),
+) {
     val p = LocalPalette.current
-    val icons = LocalDensity.current.fontScale > 1.15f
-    Row(
-        Modifier.fillMaxSize().clip(SmoothCorners(Corners.Bar)).background(p.other).padding(Corners.BarInset),
-        Arrangement.spacedBy(4.dp),
-        Alignment.CenterVertically,
-    ) {
+    // Yazılar sığmayacaksa simgeye döner: büyük yazıda ya da dar ekranda arka ekran düğmesi de varken.
+    val icons = LocalDensity.current.fontScale > 1.15f || cover != CoverState.Unsupported && maxWidth < 400.dp
+    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
         Row(Modifier.weight(1f).fillMaxHeight().selectableGroup(), Arrangement.spacedBy(4.dp)) {
-            Mode.entries.forEach { item ->
-                val (title, icon) = when (item) {
-                    Mode.Write -> R.string.mode_write to R.drawable.ic_translate
-                    Mode.Face -> R.string.mode_face to R.drawable.ic_forum
-                    Mode.Listen -> R.string.mode_listen to R.drawable.ic_hearing
-                }
+            TABS.forEach { (item, title, icon) ->
                 val on = item == mode
                 val back by animateColorAsState(if (on) p.ink else Color.Transparent, label = "sekme")
                 val front by animateColorAsState(if (on) p.ground else p.ink, label = "sekme yazısı")
                 val label = stringResource(title)
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(SmoothCorners(Corners.InBar)).background(back)
+                    // Her yazının iki yanında aynı boşluk kalsın diye uzun olana daha çok yer verilir.
+                    Modifier.weight(if (icons) 1f else label.length + 3f).fillMaxHeight().clip(SmoothCorners(Corners.InBar)).background(back)
                         .selectable(on, role = Role.Tab) { actions.setMode(item) }
                         .semantics { contentDescription = label },
                     Alignment.Center,
@@ -356,10 +352,18 @@ fun ModeBar(mode: Mode, actions: StageActions, cover: CoverState) {
             val on = cover == CoverState.Active
             BarIcon(R.drawable.ic_cover, stringResource(if (on) R.string.cover_hide else R.string.cover_show), on, actions.toggleCover)
         }
+        BarIcon(R.drawable.ic_sign, stringResource(R.string.mode_sign), false) { actions.setMode(Mode.Sign) }
         BarIcon(R.drawable.ic_bookmark, stringResource(R.string.phrases), false, actions.openPhrases)
         BarIcon(R.drawable.ic_tune, stringResource(R.string.settings), false, actions.openSettings)
     }
 }
+
+/** İşaret bölümü sekme değildir: ekranın bütününü değiştirdiği için kendi düğmesi vardır. */
+private val TABS = listOf(
+    Triple(Mode.Write, R.string.mode_write, R.drawable.ic_translate),
+    Triple(Mode.Face, R.string.mode_face, R.drawable.ic_forum),
+    Triple(Mode.Listen, R.string.mode_listen, R.drawable.ic_hearing),
+)
 
 @Composable
 private fun BarIcon(icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
@@ -395,7 +399,7 @@ fun NoticeBar(notice: Notice?, actions: StageActions, modifier: Modifier = Modif
                 style = Type.Label, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             val action: Pair<Int, () -> Unit>? = when (current) {
-                Notice.MicDenied -> R.string.notice_open_settings to actions.openAppSettings
+                Notice.MicDenied, Notice.CameraDenied -> R.string.notice_open_settings to actions.openAppSettings
                 else -> null
             }
             if (action != null) Pressable(
@@ -409,6 +413,7 @@ fun NoticeBar(notice: Notice?, actions: StageActions, modifier: Modifier = Modif
 @Composable
 private fun Notice.text(): String = when (this) {
     Notice.MicDenied -> stringResource(R.string.notice_mic_denied)
+    Notice.CameraDenied -> stringResource(R.string.notice_camera_denied)
     Notice.NoRecognizer -> stringResource(R.string.notice_no_recognizer)
     Notice.SpeechNetwork -> stringResource(R.string.notice_speech_network)
     is Notice.SpeechLanguage -> stringResource(R.string.notice_speech_language, language.title)

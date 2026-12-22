@@ -4,11 +4,16 @@ import com.erenkng.canliceviri.data.HistoryStore
 import com.erenkng.canliceviri.data.PhraseStore
 import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.data.SettingsStore
+import com.erenkng.canliceviri.data.SignStore
 import com.erenkng.canliceviri.engine.LanguageSpotter
 import com.erenkng.canliceviri.engine.SpeechEngine
 import com.erenkng.canliceviri.engine.SpeechEvent
 import com.erenkng.canliceviri.engine.Translator
 import com.erenkng.canliceviri.engine.Voice
+import com.erenkng.canliceviri.engine.sign.Guess
+import com.erenkng.canliceviri.engine.sign.SignFrame
+import com.erenkng.canliceviri.engine.sign.SignReader
+import com.erenkng.canliceviri.engine.sign.TaughtSign
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +78,26 @@ class FakeHistory : HistoryStore {
     override suspend fun all() = turns.reversed()
     override suspend fun delete(id: Long) { turns.removeAll { it.id == id } }
     override suspend fun clear() = turns.clear()
+}
+
+/** Hazır işaret modelinin yerine, sıradaki tahminleri verir. */
+class FakeSigns(vararg rounds: List<Guess>) : SignReader {
+    val left = ArrayDeque(rounds.toList())
+    var broken = false
+    var asked = 0
+    override val size = 250
+    override suspend fun read(sign: List<SignFrame>): List<Guess> {
+        asked++
+        check(!broken)
+        return left.removeFirstOrNull().orEmpty()
+    }
+}
+
+class FakeSignStore(vararg signs: TaughtSign) : SignStore {
+    val items = signs.toMutableList()
+    override suspend fun all() = items.reversed()
+    override suspend fun teach(sign: TaughtSign) { forget(sign.meaning); items += sign }
+    override suspend fun forget(meaning: String) { items.removeAll { it.meaning == meaning } }
 }
 
 class FakeSettings(start: Settings = Settings()) : SettingsStore {
