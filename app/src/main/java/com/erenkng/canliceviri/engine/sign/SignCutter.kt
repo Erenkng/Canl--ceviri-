@@ -10,7 +10,8 @@ import kotlin.math.hypot
 
 /**
  * Akan kareleri tek tek işaretlere böler. İşaret el kalkınca başlar; el inince ya da
- * yaklaşık yarım saniye yerinden kıpırdamayınca biter. Uzunluk birimi omuz genişliğidir.
+ * yarım saniyeden biraz uzun süre yerinden kıpırdamayınca biter. Uzunluk birimi omuz genişliğidir.
+ * Süreler, saniyede 7 ile 30 kare arasında oynatılan gerçek işaret kayıtlarıyla ayarlandı.
  */
 class SignCutter {
     /** Ellerin saniyedeki hızı. Bulanık karede el bulunamazsa son hız sürer. */
@@ -23,6 +24,7 @@ class SignCutter {
     private val recent = ArrayDeque<SignFrame>()
     private var kept = ArrayList<SignFrame>()
     private var seen = Long.MIN_VALUE / 2
+    private var missed = 0
 
     /** Elin durduğu kare. Havada duran el yeni bir işaret sayılmaz, önce buradan uzaklaşmalı. */
     private var parked: SignFrame? = null
@@ -32,10 +34,13 @@ class SignCutter {
     fun add(frame: SignFrame): List<SignFrame>? {
         measure(frame)
         val up = frame.handUp()
-        if (up) seen = frame.time
-        if (frame.time - seen > GONE) {
-            // Bekleyen elin inişi de harekettir ama işaret değildir.
-            val sign = finish(seen, if (leftPark) LOWERING else SHORTEST)
+        if (up) {
+            seen = frame.time
+            missed = 0
+        } else missed++
+        // Yavaş telefonda iki kare arası uzundur; el bir iki karede bulunamadı diye işaret bitmiş sayılmaz.
+        if (frame.time - seen > GONE && missed >= MISSES) {
+            val sign = finish(seen)?.takeUnless { leftPark && it.isLowering() }
             parked = null
             leftPark = false
             speed = 0f
@@ -54,9 +59,9 @@ class SignCutter {
         if (still(frame)) {
             parked = frame
             leftPark = false
-            return finish(frame.time - HOLD / 2, SHORTEST)
+            return finish(frame.time - HOLD / 2)
         }
-        return if (frame.time - kept.first().time >= LONGEST) finish(frame.time, SHORTEST) else null
+        return if (frame.time - kept.first().time >= LONGEST) finish(frame.time) else null
     }
 
     fun reset() {
@@ -67,11 +72,34 @@ class SignCutter {
         speed = 0f
     }
 
-    private fun finish(end: Long, shortest: Long): List<SignFrame>? {
+    private fun finish(end: Long): List<SignFrame>? {
         val sign = kept.filter { it.time <= end }
         kept = ArrayList()
-        return sign.takeIf { it.size >= 5 && it.last().time - it.first().time >= shortest }
+        return sign.takeIf { it.size >= 3 && it.length() >= SHORTEST }
     }
+
+    private fun List<SignFrame>.length() = last().time - first().time
+
+    /** Bekleyen elin inişi de harekettir ama işaret değildir: kısa sürer ve yolunun çoğu aşağı doğrudur. */
+    private fun List<SignFrame>.isLowering(): Boolean {
+        if (length() < LOWERING) return true
+        if (length() > SLOW_LOWERING) return false
+        var longest = 0f
+        var fall = 0f
+        for (hand in intArrayOf(LEFT_HAND, RIGHT_HAND)) {
+            val seen = filter { it.sees(hand) && it.sees(LEFT_SHOULDER) }
+            if (seen.size < 2) continue
+            val path = seen.zipWithNext { a, b -> hypot(b.palm(hand, SignFrame::x) - a.palm(hand, SignFrame::x), b.palm(hand, SignFrame::y) - a.palm(hand, SignFrame::y)) }.sum()
+            if (path > longest) {
+                longest = path
+                fall = seen.last().palm(hand, SignFrame::y) - seen.first().palm(hand, SignFrame::y)
+            }
+        }
+        return fall > longest * 0.6f
+    }
+
+    /** Avucun gövdeye göre yeri. */
+    private inline fun SignFrame.palm(hand: Int, at: SignFrame.(Int) -> Float) = (at(hand) + at(hand + 9)) / 2 - middle(at)
 
     /** El son [HOLD] milisaniyede hiç yer değiştirmedi; ileri geri sallanan el durmuş sayılmaz. */
     private fun still(frame: SignFrame): Boolean {
@@ -119,12 +147,14 @@ class SignCutter {
         val TIPS = intArrayOf(0, 4, 8, 12, 20)
         const val WINDOW = 120L
         const val GONE = 220L
-        const val HOLD = 420L
+        const val MISSES = 3
+        const val HOLD = 600L
 
         /** Durmuş elin yeniden kıpırdamasından önceki bu kadarı da yeni işarete katılır. */
         const val LEAD = 150L
-        const val SHORTEST = 220L
-        const val LOWERING = 520L
+        const val SHORTEST = 130L
+        const val LOWERING = 300L
+        const val SLOW_LOWERING = 1000L
         const val LONGEST = 3500L
         const val REST = 0.07f
         const val LEAVE = 0.16f

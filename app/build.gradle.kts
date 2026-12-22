@@ -78,6 +78,11 @@ val signModels = tasks.register<DownloadModels>("isaretModelleri") {
         "https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/1/holistic_landmarker.task" +
             "#e2dab61191e2dcd0a15f943d8e3ed1dce13c82dfa597b9dd39f562975a50c3f8",
     )
+    files.put(
+        "isaret/asl.tflite",
+        "https://huggingface.co/sign/kaggle-asl-signs-1st-place/resolve/d831c2f58cefbc5110dfbb91cc8e6eb516b4ccfc/model.tflite" +
+            "#f55a2bb1ebe6d1e912a98e31c6ef3f995c9ae261f408fe115f2008099d3f0bb7",
+    )
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(signModels, DownloadModels::output) }
 

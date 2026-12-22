@@ -47,7 +47,7 @@
     <string name="sign_known_asl">ASL, %1$d işaret</string>
     <string name="sign_known_both">ASL ve öğrettiğin %1$d işaret</string>
     <string name="sign_known_mine">Öğrettiğin %1$d işaret</string>
-    <string name="sign_hint">İşaretler burada yazıya dökülür.</string>
+    <string name="sign_hint">İşaretler burada yazıya dökülür. Aralarında kısa bir an durulsun.</string>
     <string name="sign_hint_empty">Henüz bildiği işaret yok. Önce birkaçını öğret.</string>
     <string name="sign_which">Hangisi?</string>
     <string name="sign_or">ya da</string>
@@ -59,9 +59,9 @@
     <string name="sign_forget">%1$s işaretini sil</string>
     <string name="signs">İşaret sözlüğü</string>
     <string name="signs_asl">Amerikan İşaret Dili (ASL)</string>
-    <string name="signs_asl_info">%1$d günlük kelime hazır gelir. Parmak alfabesini okumaz.</string>
+    <string name="signs_asl_info">%1$d günlük kelime hazır gelir, parmak alfabesi okunmaz. Karşındaki ASL kullanmıyorsa kapat, yoksa yanlış kelimeler yazılır.</string>
     <string name="signs_mine">Senin öğrettiklerin</string>
-    <string name="signs_mine_info">Türk İşaret Dili (TİD) için hazır kelime yok. Kullandığın her işareti üç kez göstererek öğretebilirsin.</string>
+    <string name="signs_mine_info">Türk İşaret Dili (TİD) için hazır kelime yok, işaretleri sen öğretirsin. Üç örneği işareti kullanacak kişi göstersin, başkası yapınca daha zor tanınır.</string>
     <string name="signs_hint">Anlamını yaz, örneğin merhaba</string>
     <string name="signs_teach">Bu işareti öğret</string>
     <string name="signs_teach_first">İşaret öğret</string>

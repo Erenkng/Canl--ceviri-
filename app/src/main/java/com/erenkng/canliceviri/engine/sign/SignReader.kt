@@ -26,8 +26,3 @@ interface SignReader {
     suspend fun read(sign: List<SignFrame>): List<Guess>
     fun close() = Unit
 }
-
-/** Hazır işaret modeli yokken. */
-object NoSigns : SignReader {
-    override suspend fun read(sign: List<SignFrame>) = emptyList<Guess>()
-}

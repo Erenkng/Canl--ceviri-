@@ -11,7 +11,7 @@ import com.erenkng.canliceviri.engine.AndroidSpeechEngine
 import com.erenkng.canliceviri.engine.AndroidVoice
 import com.erenkng.canliceviri.engine.MlKitLanguageSpotter
 import com.erenkng.canliceviri.engine.MlKitTranslator
-import com.erenkng.canliceviri.engine.sign.NoSigns
+import com.erenkng.canliceviri.engine.sign.AslReader
 import com.erenkng.canliceviri.engine.sign.SignEye
 import com.erenkng.canliceviri.ui.ConversationViewModel
 import com.erenkng.canliceviri.ui.sign.SignViewModel
@@ -30,6 +30,6 @@ class CeviriApp : Application() {
                 history, phrases, settings,
             )
         }
-        initializer { SignViewModel(eye.frames, NoSigns, signs, MlKitTranslator(), settings) }
+        initializer { SignViewModel(eye.frames, AslReader(this@CeviriApp), signs, MlKitTranslator(), settings) }
     }
 }

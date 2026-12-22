@@ -169,6 +169,40 @@ class SignViewModelTest {
     }
 
     @Test
+    fun `ilk ornek hataliysa sonraki ikisi onun yerine gecer`() = runTest(dispatcher) {
+        val vm = model()
+        vm.teach("kahve")
+        film { rest(400).sign(Motions.strange).rest(400).sign(Motions.coffee).rest(400) }
+        assertTrue(vm.state.value.lesson!!.unlike)
+        assertEquals(1, vm.state.value.lesson?.samples?.size)
+        film { sign(Motions.coffee, 800).rest(400) }
+        assertFalse(vm.state.value.lesson!!.unlike)
+        assertEquals(2, vm.state.value.lesson?.samples?.size)
+        film { sign(Motions.strange).rest(400).sign(Motions.strange).rest(400) }
+        assertEquals("iki örnek birbirini doğruladıysa değişmez", 2, vm.state.value.lesson?.samples?.size)
+        film { sign(Motions.coffee).rest(400) }
+        assertTrue(vm.state.value.lesson!!.finished)
+        vm.endLesson()
+        film { sign(Motions.coffee).rest(400) }
+        assertEquals("Kahve", vm.state.value.sentence)
+    }
+
+    @Test
+    fun `iki ogrettigine benzeyen isaret sorulur, hazir olanlara bakilmaz`() = runTest(dispatcher) {
+        val signs = FakeSigns(sure(milk))
+        val vm = model(signs)
+        for (meaning in listOf("çay", "kahve")) {
+            vm.teach(meaning)
+            film { rest(400).sign(Motions.coffee).rest(400).sign(Motions.coffee, 800).rest(400).sign(Motions.coffee, 1000).rest(400) }
+            vm.endLesson()
+        }
+        film { sign(Motions.coffee).rest(400) }
+        assertTrue(vm.state.value.unsure)
+        assertEquals(setOf("çay", "kahve"), vm.state.value.options.map { it.turkish }.toSet())
+        assertEquals(0, signs.asked)
+    }
+
+    @Test
     fun `kapaliyken gorulenler isaret sayilmaz`() = runTest(dispatcher) {
         val signs = FakeSigns(sure(water), sure(milk))
         val vm = model(signs)
@@ -210,6 +244,21 @@ class SignViewModelTest {
     }
 
     @Test
+    fun `model acilmazsa hazir isaret yok sayilir, bolum yeniden acilinca yine denenir`() = runTest(dispatcher) {
+        val signs = FakeSigns(sure(water)).apply { broken = true }
+        val vm = model(signs)
+        assertEquals(0, vm.state.value.known)
+        film { rest(400).sign(Motions.water).rest(300) }
+        assertEquals("açılmayan modele sorulmaz", 0, signs.asked)
+        signs.broken = false
+        vm.watch(false)
+        vm.watch(true)
+        film { rest(400).sign(Motions.water).rest(300) }
+        assertEquals(250, vm.state.value.known)
+        assertEquals("Su", vm.state.value.sentence)
+    }
+
+    @Test
     fun `isaretin anlami senin diline cevrilir`() = runTest(dispatcher) {
         val translator = FakeTranslator()
         val vm = model(FakeSigns(sure(water), sure(milk)), Settings(mine = Language.German), translator)
@@ -225,8 +274,9 @@ class SignViewModelTest {
 
     @Test
     fun `okuyucu bozulursa bolum calismaya devam eder`() = runTest(dispatcher) {
-        val signs = FakeSigns(sure(water)).apply { broken = true }
+        val signs = FakeSigns(sure(water))
         val vm = model(signs)
+        signs.broken = true
         film { rest(400).sign(Motions.water).rest(300) }
         assertTrue(vm.state.value.words.isEmpty())
         signs.broken = false

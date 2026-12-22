@@ -40,9 +40,13 @@ data class SignedWord(val word: SignWord, val text: String)
 
 const val LESSON_SAMPLES = 3
 
-/** Bir işaretin öğretilmesi: aynı işaret [LESSON_SAMPLES] kez gösterilir. */
-data class Lesson(val meaning: String, val samples: List<SignShape> = emptyList(), val unlike: Boolean = false) {
+/**
+ * Bir işaretin öğretilmesi: aynı işaret [LESSON_SAMPLES] kez gösterilir.
+ * @param odd son gösterilen, öncekilere benzemediyse
+ */
+data class Lesson(val meaning: String, val samples: List<SignShape> = emptyList(), val odd: SignShape? = null) {
     val finished get() = samples.size >= LESSON_SAMPLES
+    val unlike get() = odd != null
 }
 
 data class SignState(
@@ -103,7 +107,8 @@ class SignViewModel(
     private val face = FaceReader()
     private val taught = TaughtReader { _state.value.taught }
     private val cut = Channel<List<SignFrame>>(Channel.UNLIMITED)
-    private var settings = Settings()
+    /** Okunana kadar boş; hazır işaretler kapalıysa modelleri boşuna açılmasın. */
+    private var settings: Settings? = null
     private var seen = 0L
     private var busy = 0L
     private var reading = 0
@@ -113,7 +118,7 @@ class SignViewModel(
         viewModelScope.launch {
             settingsStore.settings.collect { s ->
                 settings = s
-                _state.update { it.copy(language = s.mine, known = if (s.signAsl) signs.size else 0) }
+                _state.update { it.copy(language = s.mine, known = known()) }
                 warm()
             }
         }
@@ -140,11 +145,13 @@ class SignViewModel(
         cutter.reset()
         _frame.value = null
         if (!on) finish()
-        _state.update { it.copy(sight = if (it.sight == Sight.Broken) it.sight else Sight.Opening) }
+        _state.update { it.copy(sight = if (it.sight == Sight.Broken) it.sight else Sight.Opening, known = known()) }
         warm()
     }
 
-    /** Hazır işaretlerin modeli, bölüm açılır açılmaz arka planda açılır. */
+    private fun known() = if (settings?.signAsl == true) signs.size else 0
+
+    /** Hazır işaretlerin modeli, bölüm açılır açılmaz arka planda açılır. Açılmazsa hazır işaret yok sayılır. */
     private fun warm() {
         if (watching && _state.value.known > 0) viewModelScope.launch(work) {
             try {
@@ -153,6 +160,7 @@ class SignViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "İşaret modeli açılamadı", e)
+                _state.update { it.copy(known = 0) }
             }
         }
     }
@@ -188,7 +196,7 @@ class SignViewModel(
     private suspend fun read(sign: List<SignFrame>): List<Guess> {
         val mine = taught.read(sign)
         // Kendi öğrettiğin işaret, hazır olandan önce gelir.
-        if (_state.value.known == 0 || mine.any { it.chance >= SURE }) return mine
+        if (_state.value.known == 0 || mine.any { it.chance >= LIKELY }) return mine
         return mine + try {
             signs.read(sign)
         } catch (e: CancellationException) {
@@ -281,9 +289,14 @@ class SignViewModel(
         val shape = withContext(work) { SignShape.of(sign) }
         val lesson = _state.value.lesson ?: return
         if (lesson.finished) return
-        // Öncekilere benzemeyen örnek öğretmez, karıştırır.
-        val unlike = lesson.samples.any { TaughtReader.distance(it, shape) > TaughtReader.LIMIT }
-        val next = if (unlike) lesson.copy(unlike = true) else lesson.copy(samples = lesson.samples + shape, unlike = false)
+        fun like(other: SignShape) = TaughtReader.distance(other, shape) <= TaughtReader.LIMIT
+        val next = when {
+            lesson.samples.all(::like) -> lesson.copy(samples = lesson.samples + shape, odd = null)
+            // Son ikisi birbirine benziyorsa hatalı olan ilkiydi: telefona uzanan elin geri çekilmesi gibi.
+            lesson.samples.size == 1 && lesson.odd?.let(::like) == true -> Lesson(lesson.meaning, listOf(lesson.odd, shape))
+            // Öncekilere benzemeyen örnek öğretmez, karıştırır.
+            else -> lesson.copy(odd = shape)
+        }
         _state.update { if (it.lesson == lesson) it.copy(lesson = next) else it }
         if (next.finished) {
             store.teach(TaughtSign(next.meaning, next.samples))
@@ -309,8 +322,12 @@ class SignViewModel(
     }
 
     private companion object {
-        const val SURE = 0.4f
-        const val POSSIBLE = 0.06f
+        /** Bundan emin olunan anlam yazılır. Gerçek ASL kayıtlarında böyle yazılanların yüzde 96'sı doğru. */
+        const val SURE = 0.5f
+
+        /** Öğretilen işarete bu kadar benziyorsa hazır işaretlere bakılmaz. */
+        const val LIKELY = 0.25f
+        const val POSSIBLE = 0.1f
         const val SENTENCE_GAP = 1800L
         const val NOBODY = 700L
     }

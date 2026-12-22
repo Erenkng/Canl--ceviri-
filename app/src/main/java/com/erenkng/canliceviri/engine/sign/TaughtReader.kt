@@ -80,20 +80,29 @@ class SignShape(val values: FloatArray) {
 /**
  * Kullanıcının öğrettiği işaretleri tanır; hangi işaret dili olduğunun önemi yoktur.
  * Yapılan işareti her örnekle hızlanıp yavaşlamasına izin vererek karşılaştırır.
+ * Sınırlar gerçek işaret kayıtlarıyla ayarlandı.
  */
 class TaughtReader(private val signs: () -> List<TaughtSign>) : SignReader {
     override suspend fun read(sign: List<SignFrame>): List<Guess> {
         val shape = SignShape.of(sign)
-        return signs()
+        val near = signs()
             .map { known -> known to known.samples.map { distance(shape, it) }.sorted().take(2).average().toFloat() }
-            .filter { (_, away) -> away < LIMIT }
             .sortedBy { (_, away) -> away }
-            .map { (known, away) -> Guess(SignWord("öğretilen:${known.meaning}", known.meaning), 1f - away / LIMIT * 0.5f) }
+        // İkinci işarete de neredeyse o kadar benziyorsa emin olunamaz; öğretilmemiş işaretler de çoğu kez böyledir.
+        val clear = near.isNotEmpty() && near[0].second < CLOSE && (near.size == 1 || near[1].second > near[0].second * APART)
+        return near.filter { (_, away) -> away < LIMIT }.mapIndexed { i, (known, away) ->
+            val chance = 1f - away / CLOSE / 2
+            Guess(SignWord("öğretilen:${known.meaning}", known.meaning), if (i == 0 && clear) chance else chance / 2)
+        }
     }
 
     companion object {
         /** Bundan uzaktaki işaret öğretilenlerden biri sayılmaz. */
-        const val LIMIT = 0.62f
+        const val LIMIT = 0.7f
+
+        /** Emin olmak için bundan yakın olmalı. */
+        private const val CLOSE = 0.62f
+        private const val APART = 1.3f
         private const val PLACE = 1f
         private const val FORM = 0.45f
         private const val DEPTH = 0.4f

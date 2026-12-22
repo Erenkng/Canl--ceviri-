@@ -27,7 +27,23 @@ Yazdığını, karşılıklı konuşmayı ve dinlediğini çeviren, işaret dili
 - **Cevap ver** deyip konuşursan söylediğin, karşındaki okusun diye büyük yazıyla çıkar.
 - Bilmediği işareti öğretebilirsin: sağ üstteki kitap simgesine dokun, anlamını yaz, işareti üç kez göster.
 
-Tek tek işaretleri okur, akıcı işaret dilini cümle cümle çevirmez. Yanılabilir; sağlık ya da hukuk gibi önemli işlerde bir işaret dili çevirmeni gerekir.
+Amerikan İşaret Dili’nden (ASL) 250 günlük kelime hazır gelir. Türk İşaret Dili (TİD) için hazır kelime yok, işaretleri sen öğretirsin. Karşındaki ASL kullanmıyorsa kitap simgesinden ASL’yi kapat, yoksa işaretleri o kelimelere benzetir.
+
+Tek tek işaretleri okur, aralarında kısa bir an durmak gerekir. Parmak alfabesini okumaz, akıcı işaret dilini cümle cümle çevirmez. Yanılabilir; sağlık ya da hukuk gibi önemli işlerde bir işaret dili çevirmeni gerekir.
+
+### Ne kadar doğru okuyor?
+
+Açık veri kümelerindeki gerçek kayıtlar uygulamanın kendi koduyla okunarak ölçüldü. Telefon kamerasıyla canlı ölçüm henüz yapılmadı.
+
+| Ne okundu | Sonuç |
+| --- | --- |
+| Hazır ASL kelimeleri: [PopSign](https://huggingface.co/datasets/sign/popsign-images), 8 kişi, 1072 işaret | Yarısından biraz çoğunu (%56) kendiliğinden yazdı, yazdıklarının %96’sı doğru |
+| Aynı kayıtlardan elin en az üç karede göründüğü 486 işaret | %80’ini yazdı, yazdıklarının %98’i doğru |
+| Öğretilen işaret, öğreten kişi yapınca: [MINDS-Libras](https://huggingface.co/datasets/danielelvs/multilingual-islr-mediapipe), 3 kişi, 119 deneme | %92’sini doğru yazdı, en çok %1’ini yanlış |
+| Öğretilen işaret, başkası yapınca: aynı kişiler, 598 deneme | %26’sını doğru yazdı, %42’sinde doğrusunu seçenek olarak sundu |
+| ASL açıkken başka bir işaret dili (Libras), 300 kayıt | Yaklaşık üçte birine yanlış bir ASL kelimesi yazdı |
+
+PopSign kayıtları saniyede yalnızca 5 kare içeriyor, telefon daha sık bakar. Öte yandan ASL modeli de aynı projenin kayıtlarıyla eğitildi, günlük kullanımda sonuç daha düşük olabilir.
 
 ## Bilmen gerekenler
 
@@ -69,4 +85,4 @@ Bunlar yoksa APK tek kullanımlık bir anahtarla imzalanır ve ön sürüm olara
 
 ## Lisanslar
 
-Yazı tipi [Geologica](licenses/Geologica-OFL.txt) (OFL), simgeler [Material Symbols](licenses/MaterialSymbols-APACHE.txt) (Apache 2.0). El ve yüz noktalarını [MediaPipe](https://github.com/google-ai-edge/mediapipe) bulur (Apache 2.0); modeli derleme sırasında Google’dan indirilir.
+Yazı tipi [Geologica](licenses/Geologica-OFL.txt) (OFL), simgeler [Material Symbols](licenses/MaterialSymbols-APACHE.txt) (Apache 2.0). El ve yüz noktalarını [MediaPipe](https://github.com/google-ai-edge/mediapipe) bulur (Apache 2.0). Hazır ASL kelimelerini [Kaggle’daki ASL yarışmasını kazanan model](https://huggingface.co/sign/kaggle-asl-signs-1st-place) tanır ([MIT](licenses/ASL-modeli-MIT.txt)), onu [LiteRT](https://github.com/google-ai-edge/LiteRT) çalıştırır (Apache 2.0). Modeller depoda durmaz, derlerken indirilir.

@@ -27,7 +27,8 @@ class AslReader(private val context: Context) : SignReader {
     }
 
     override suspend fun read(sign: List<SignFrame>): List<Guess> {
-        val chances = chances(points(sign), sign.size)
+        val frames = even(sign)
+        val chances = chances(points(frames), frames.size)
         return chances.indices.sortedByDescending { chances[it] }.take(4).map { Guess(words[it], chances[it]) }
     }
 
@@ -45,7 +46,12 @@ class AslReader(private val context: Context) : SignReader {
         val file = context.assets.openFd("isaret/asl.tflite").use { asset ->
             asset.createInputStream().channel.use { it.map(FileChannel.MapMode.READ_ONLY, asset.startOffset, asset.declaredLength) }
         }
-        return Interpreter(file, Interpreter.Options().setNumThreads(2))
+        return try {
+            Interpreter(file, Interpreter.Options().setNumThreads(2))
+        } catch (e: LinkageError) {
+            // Kitaplık bu telefonda çalışmıyorsa uygulama kapanmasın.
+            throw IllegalStateException(e)
+        }
     }
 
     @Synchronized
@@ -60,6 +66,26 @@ class AslReader(private val context: Context) : SignReader {
             val (key, english, turkish) = line.split('\t')
             SignWord("asl:$key", turkish, english)
         }.toList()
+
+        /**
+         * Kareleri eşit aralığa getirir. Telefon yavaşsa kareler seyrek ve düzensiz gelir, model ise saniyede
+         * 20-30 karelik kayıtlarla eğitildi. İki karede de görülen noktanın ara konumu bulunur, yoksa yakın karedeki alınır.
+         */
+        fun even(sign: List<SignFrame>, step: Long = 40): List<SignFrame> {
+            if (sign.size < 2) return sign
+            var next = 1
+            return (sign.first().time..sign.last().time step step).map { time ->
+                while (sign[next].time < time) next++
+                val a = sign[next - 1]
+                val b = sign[next]
+                val part = (time - a.time) / (b.time - a.time).toFloat()
+                val near = if (part < 0.5f) a else b
+                SignFrame(time, FloatArray(a.points.size) { i ->
+                    val between = a.points[i] + (b.points[i] - a.points[i]) * part
+                    if (between.isNaN()) near.points[i] else between
+                }, a.ratio)
+            }
+        }
 
         /** Model görülmeyen noktayı NaN olarak bekler, kareler de öyle tutar. */
         private fun points(sign: List<SignFrame>): FloatBuffer =

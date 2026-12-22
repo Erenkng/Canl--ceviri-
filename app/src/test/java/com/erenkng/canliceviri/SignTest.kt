@@ -52,7 +52,10 @@ class SignTest {
     @Test
     fun `havada ya da kucakta duran el isaret sayilmaz`() {
         assertEquals("kaldırılıp tutulan el tek işarettir", 1, cut(FakeSigner().rest(300).sign(Motions.water, lower = false).hold(Motions.water, 6000)).size)
-        assertEquals("beklerken inen el", 1, cut(FakeSigner().rest(300).sign(Motions.water, lower = false).hold(Motions.water, 900).shoot(300) { t -> Hand(0f, -0.42f + 1.9f * t, FloatArray(5)) to null }.rest(600)).size)
+        for (ms in listOf(300L, 700L)) {
+            val signer = FakeSigner().rest(300).sign(Motions.water, lower = false).hold(Motions.water, 900)
+            assertEquals("beklerken $ms ms'de inen el", 1, cut(signer.shoot(ms) { t -> Hand(0f, -0.42f + 1.9f * t, FloatArray(5)) to null }.rest(600)).size)
+        }
         assertEquals(0, cut(FakeSigner().lap(4000)).size)
     }
 
@@ -63,6 +66,16 @@ class SignTest {
         assertEquals("aynı ad", 250, words.map { it.key }.toSet().size)
         assertEquals("aynı karşılık", 250, words.map { it.turkish }.toSet().size)
         for (word in words) for (text in listOf(word.turkish, word.english!!)) assertTrue(word.key, text.isNotBlank() && text == text.trim())
+    }
+
+    @Test
+    fun `kareler model icin esit araliga gelir`() {
+        fun frame(time: Long, x: Float, hand: Float) = SignFrame(time, FloatArray(SignFrame.COUNT * 3) { if (it < SignFrame.LEFT_HAND * 3) x else hand }, 0.75f)
+        val even = AslReader.even(listOf(frame(1000, 0f, Float.NaN), frame(1100, 1f, 0.5f), frame(1130, 1f, 0.5f), frame(1250, 0f, Float.NaN)))
+        assertEquals(listOf(1000L, 1040, 1080, 1120, 1160, 1200, 1240), even.map { it.time })
+        assertEquals("ara konum", listOf(0f, 0.4f, 0.8f, 1f, 0.75f, 0.417f, 0.083f), even.map { Math.round(it.points[0] * 1000) / 1000f })
+        assertEquals("yarı yarıya görülen el yakın kareden", listOf(false, false, true, true, true, false, false), even.map { it.sees(SignFrame.LEFT_HAND) })
+        assertEquals(1, AslReader.even(listOf(frame(5, 0f, 0f))).size)
     }
 
     @Test
@@ -99,6 +112,18 @@ class SignTest {
         val lost = signer.frames.mapIndexed { i, f -> if (i % 9 == 4 || i % 9 == 5) SignFrame(f.time, f.points.copyOf().also { it.fill(Float.NaN, SignFrame.RIGHT_HAND * 3) }, f.ratio) else f }
         val cutter = SignCutter()
         assertEquals(1, lost.mapNotNull(cutter::add).size)
+    }
+
+    @Test
+    fun `kareler seyrekken de isaret kacmaz ve bolunmez`() {
+        for (fps in listOf(7, 10, 15)) {
+            assertEquals("kısa işaret, saniyede $fps kare", 1, cut(FakeSigner(fps = fps).rest(600).shoot(500) { Hand(0f, -0.4f, FloatArray(5)) to null }.rest(900)).size)
+            val signer = FakeSigner(fps = fps).rest(600).sign(Motions.coffee, 1500).rest(900)
+            val middle = signer.frames.size / 2
+            val lost = signer.frames.mapIndexed { i, f -> if (i in middle..middle + 1) SignFrame(f.time, FloatArray(SignFrame.COUNT * 3) { Float.NaN }, f.ratio) else f }
+            val cutter = SignCutter()
+            assertEquals("iki karede bulunamayan el, saniyede $fps kare", 1, lost.mapNotNull(cutter::add).size)
+        }
     }
 
     // Öğretilen işaret
@@ -142,6 +167,15 @@ class SignTest {
             val right = read(motion, FakeSigner(seed = 21)).first()
             assertTrue("$meaning: doğrusu $right, yanlışı $best", best == null || right.second > best.second + 0.05f)
         }
+    }
+
+    @Test
+    fun `iki isarete birden benzeyen hareket yazilmaz, sorulur`() {
+        val twin = TaughtSign("süt", List(3) { shape(Motions.water, FakeSigner(seed = 30 + it), 900) })
+        val found = read(Motions.water, FakeSigner(seed = 22), known = teacher + twin)
+        assertEquals(setOf("su", "süt"), found.take(2).map { it.first }.toSet())
+        assertTrue("$found", found.all { it.second < 0.5f })
+        assertTrue("$found", found[0].second >= found[1].second && found[1].second > 0.25f)
     }
 
     // Yüz
