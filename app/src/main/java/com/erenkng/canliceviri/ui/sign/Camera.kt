@@ -1,5 +1,6 @@
 package com.erenkng.canliceviri.ui.sign
 
+import android.hardware.display.DisplayManager
 import android.util.Log
 import android.util.Size
 import android.view.Surface
@@ -26,13 +27,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -52,10 +53,7 @@ import kotlinx.coroutines.awaitCancellation
 fun CameraView(front: Boolean, eye: SignEye, onBroken: () -> Unit, ready: suspend () -> Unit = {}) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    // Ekran dönünce uygulama yeniden başlamaz, kameraya yeni yönü söylemek gerekir.
-    val turned = LocalConfiguration.current.orientation
-    val display = LocalView.current.display
-    val rotation = remember(turned, display) { display?.rotation ?: Surface.ROTATION_0 }
+    val rotation = displayRotation()
     var request by remember { mutableStateOf<SurfaceRequest?>(null) }
     var ratio by remember { mutableFloatStateOf(3f / 4) }
 
@@ -107,6 +105,28 @@ fun CameraView(front: Boolean, eye: SignEye, onBroken: () -> Unit, ready: suspen
         // Yuvarlak köşeyle kırpılabilmesi için görüntü pencerenin içine çizilir.
         Picture(ratio, Modifier.graphicsLayer { alpha = shown.value }) { CameraXViewfinder(current, Modifier.fillMaxSize(), ImplementationMode.EMBEDDED) }
     }
+}
+
+/**
+ * Ekranın yönü. Ekran dönünce uygulama yeniden başlamaz, kameraya yeni yönü söylemek gerekir.
+ * Yandan öbür yana çevrilince yerleşim de değişmediği için yön ekranın kendisinden dinlenir.
+ */
+@Composable
+private fun displayRotation(): Int {
+    val view = LocalView.current
+    return produceState(view.display?.rotation ?: Surface.ROTATION_0, view) {
+        val displays = view.context.getSystemService(DisplayManager::class.java)
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(id: Int) = Unit
+            override fun onDisplayRemoved(id: Int) = Unit
+            override fun onDisplayChanged(id: Int) {
+                value = view.display?.rotation ?: value
+            }
+        }
+        listener.onDisplayChanged(0)
+        displays.registerDisplayListener(listener, null)
+        awaitDispose { displays.unregisterDisplayListener(listener) }
+    }.value
 }
 
 /** Görüntüyü panelde [pictureIn] ile bulunan yere koyar; çerçeveli duruyorsa köşesi panelinkinin içine oturur. */
