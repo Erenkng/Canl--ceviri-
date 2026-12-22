@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
@@ -50,6 +51,8 @@ import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.ui.ConversationViewModel
 import com.erenkng.canliceviri.ui.sheet.HistoryContent
 import com.erenkng.canliceviri.ui.sheet.LanguageContent
+import com.erenkng.canliceviri.ui.sheet.PhraseActions
+import com.erenkng.canliceviri.ui.sheet.PhrasesContent
 import com.erenkng.canliceviri.ui.sheet.SettingsActions
 import com.erenkng.canliceviri.ui.sheet.SettingsContent
 import com.erenkng.canliceviri.ui.sheet.Sheet
@@ -65,7 +68,7 @@ import com.erenkng.canliceviri.ui.theme.CeviriTheme
 import com.erenkng.canliceviri.ui.theme.LocalPalette
 import kotlinx.coroutines.launch
 
-private enum class Panel { None, Settings, Mine, Theirs, History }
+private enum class Panel { None, Settings, Mine, Theirs, WriteFrom, WriteTo, PhraseLanguage, History, Phrases }
 
 class MainActivity : ComponentActivity() {
     private val vm: ConversationViewModel by viewModels { (application as CeviriApp).viewModels }
@@ -116,6 +119,7 @@ class MainActivity : ComponentActivity() {
     private fun Screen(settings: Settings) {
         val state by vm.state.collectAsStateWithLifecycle()
         val level by vm.level.collectAsStateWithLifecycle()
+        val phrases by vm.phrases.collectAsStateWithLifecycle()
         val past by vm.past.collectAsStateWithLifecycle()
         val coverState by remember { cover.state }.collectAsStateWithLifecycle(CoverState.Unsupported)
         val fold = rememberFold()
@@ -156,7 +160,9 @@ class MainActivity : ComponentActivity() {
                 download = vm::download,
                 pickLanguage = { panel = if (it == Side.Mine) Panel.Mine else Panel.Theirs },
                 setMode = vm::setMode,
+                pickWriteLanguage = { source -> panel = if (source) Panel.WriteFrom else Panel.WriteTo },
                 openSettings = { panel = Panel.Settings },
+                openPhrases = { panel = Panel.Phrases },
                 speak = vm::speak,
                 copy = { text -> scope.launch { clipboard.setClipEntry(ClipData.newPlainText("", text).toClipEntry()) } },
                 write = vm::write,
@@ -164,10 +170,10 @@ class MainActivity : ComponentActivity() {
                     scope.launch {
                         val clip = clipboard.getClipEntry()?.clipData
                         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this@MainActivity)
-                        if (!text.isNullOrBlank()) vm.write(text.toString())
+                        if (!text.isNullOrBlank()) vm.paste(text.toString().trim())
                     }
                 },
-                swap = vm::swapLanguages,
+                swap = vm::swapWriting,
                 keep = { scope.launch { vm.keepDraft() } },
                 show = {
                     keyboard?.hide()
@@ -188,7 +194,7 @@ class MainActivity : ComponentActivity() {
         AnimatedVisibility(showing != null, enter = fadeIn(), exit = fadeOut()) {
             val turn = showing ?: last ?: return@AnimatedVisibility
             BackHandler { showing = null }
-            ShowScreen(turn.translated, turn.to, { vm.speak(turn.translated, turn.to) }, { showing = null })
+            ShowScreen(turn.translated, turn.to, { vm.speak(turn.translated, turn.to) }, { showing = null }, state.notice, actions)
         }
 
         val close = { panel = Panel.None }
@@ -208,9 +214,34 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             }
-            Panel.Mine, Panel.Theirs -> Sheet(close) {
-                val side = if (panel == Panel.Mine) Side.Mine else Side.Theirs
-                LanguageContent(side, state, { vm.setLanguage(side, it); close() }, vm::download, vm::deletePack)
+            Panel.Mine, Panel.Theirs, Panel.WriteFrom, Panel.WriteTo, Panel.PhraseLanguage -> {
+                // Hazır cümlelerden gelindiyse seçince oraya dön.
+                val done = { panel = if (panel == Panel.PhraseLanguage) Panel.Phrases else Panel.None }
+                Sheet(done) {
+                    val (title, chosen, pick) = when (panel) {
+                        Panel.Mine -> Triple(R.string.choose_mine, state.mine, { l: Language -> vm.setLanguage(Side.Mine, l) })
+                        Panel.WriteFrom -> Triple(R.string.choose_from, state.writeFrom, { l: Language -> vm.setWriteLanguage(true, l) })
+                        Panel.WriteTo -> Triple(R.string.choose_to, state.writeTo, { l: Language -> vm.setWriteLanguage(false, l) })
+                        else -> Triple(R.string.choose_theirs, state.theirs, { l: Language -> vm.setLanguage(Side.Theirs, l) })
+                    }
+                    LanguageContent(stringResource(title), chosen, state, { pick(it); done() }, vm::download, vm::deletePack)
+                }
+            }
+            Panel.Phrases -> Sheet(close) {
+                // Dil değişince ya da paket inince eksik çeviriler tamamlanır.
+                LaunchedEffect(state.mine, state.theirs, state.missingPhrasePack) { vm.loadPhrases() }
+                PhrasesContent(
+                    phrases, state,
+                    remember {
+                        PhraseActions(
+                            say = { phrase -> scope.launch { showing = vm.sayPhrase(phrase); close() } },
+                            add = vm::addPhrase,
+                            delete = vm::deletePhrase,
+                            pickLanguage = { panel = Panel.PhraseLanguage },
+                            download = vm::download,
+                        )
+                    },
+                )
             }
             Panel.History -> Sheet(close) {
                 LaunchedEffect(Unit) { vm.loadHistory() }

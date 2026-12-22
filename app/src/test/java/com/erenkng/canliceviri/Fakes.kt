@@ -1,8 +1,10 @@
 package com.erenkng.canliceviri
 
 import com.erenkng.canliceviri.data.HistoryStore
+import com.erenkng.canliceviri.data.PhraseStore
 import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.data.SettingsStore
+import com.erenkng.canliceviri.engine.LanguageSpotter
 import com.erenkng.canliceviri.engine.SpeechEngine
 import com.erenkng.canliceviri.engine.SpeechEvent
 import com.erenkng.canliceviri.engine.Translator
@@ -15,8 +17,12 @@ import kotlinx.coroutines.flow.update
 
 class FakeTranslator(val ready: MutableSet<Language> = mutableSetOf(Language.Turkish)) : Translator {
     var broken = false
+
+    /** Gerçek motor gibi, paketi olmayan dili çevirmez. */
+    var strict = false
     override suspend fun translate(text: String, from: Language, to: Language): String {
         check(!broken)
+        if (strict) check(listOf(from, to).all { it.builtIn || it in ready })
         return "[${to.code}] $text"
     }
     override suspend fun downloaded() = ready.toSet()
@@ -36,6 +42,22 @@ class FakeSpeech(vararg rounds: List<SpeechEvent>) : SpeechEngine {
         round.forEach { emit(it) }
     }
     override fun finish() { finished++ }
+}
+
+class FakeSpotter(val guesses: MutableMap<String, Map<Language, Float>> = mutableMapOf()) : LanguageSpotter {
+    override suspend fun spot(text: String) = guesses[text].orEmpty()
+    override fun close() = Unit
+}
+
+class FakePhrases(vararg texts: String) : PhraseStore {
+    private var next = 1L
+    val items = texts.map { Phrase(next++, it, Language.Turkish) }.toMutableList()
+    override suspend fun all() = items.reversed()
+    override suspend fun add(text: String, from: Language) { items += Phrase(next++, text, from) }
+    override suspend fun keepTranslation(id: Long, to: Language, text: String) {
+        items.replaceAll { if (it.id == id) it.copy(translations = it.translations + (to to text)) else it }
+    }
+    override suspend fun delete(id: Long) { items.removeAll { it.id == id } }
 }
 
 class FakeVoice(var available: Boolean = true) : Voice {

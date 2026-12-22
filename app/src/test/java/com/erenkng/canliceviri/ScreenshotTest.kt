@@ -21,6 +21,8 @@ import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.data.ThemeChoice
 import com.erenkng.canliceviri.ui.sheet.HistoryContent
 import com.erenkng.canliceviri.ui.sheet.LanguageContent
+import com.erenkng.canliceviri.ui.sheet.PhraseActions
+import com.erenkng.canliceviri.ui.sheet.PhrasesContent
 import com.erenkng.canliceviri.ui.sheet.SettingsActions
 import com.erenkng.canliceviri.ui.sheet.SettingsContent
 import com.erenkng.canliceviri.ui.stage.CoverState
@@ -190,7 +192,41 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w384dp-h1080dp-420dpi")
     fun ayarlar() = sheet("41-ayarlar") { SettingsContent(Settings(), talk, SettingsActions()) }
 
-    @Test fun diller() = sheet("42-diller") { LanguageContent(Side.Theirs, talk.copy(packs = talk.packs + (Language.German to Pack.Downloading) + (Language.French to Pack.Ready)), {}, {}, {}) }
+    @Test fun diller() = sheet("42-diller") { LanguageContent("Karşındakinin dili", Language.English, talk.copy(packs = talk.packs + (Language.German to Pack.Downloading) + (Language.French to Pack.Ready)), {}, {}, {}) }
+
+    @Test fun cevirAlgilandi() = stage(
+        "15-cevir-algilandi",
+        talk.copy(
+            mode = Mode.Write, draft = "Wo treffen wir uns morgen?", draftTranslation = "Yarın nerede buluşuyoruz?",
+            direction = Direction(Language.German, Language.Turkish, spotted = true), packs = talk.packs + (Language.German to Pack.Ready),
+        ),
+    )
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun cevirAlgilandiKucuk() = stage(
+        "16-cevir-algilandi-kucuk",
+        talk.copy(
+            mode = Mode.Write, draft = "Де ми зустрінемося завтра?", draftTranslation = "Yarın nerede buluşacağız?",
+            direction = Direction(Language.Ukrainian, Language.Turkish, spotted = true), packs = talk.packs + (Language.Ukrainian to Pack.Ready),
+        ),
+        insets = Insets(top = 24f, bottom = 48f), fontScale = 1.2f,
+    )
+
+    private val saved = listOf(
+        Phrase(3, "Fıstığa alerjim var", Language.Turkish, mapOf(Language.English to "I am allergic to peanuts")),
+        Phrase(2, "Beni bu adrese götürür müsünüz?", Language.Turkish, mapOf(Language.English to "Can you take me to this address?")),
+        Phrase(1, "Bu ne kadar?", Language.Turkish, mapOf(Language.English to "How much is this?")),
+    )
+
+    @Test fun cumleler() = sheet("44-cumleler") { PhrasesContent(saved, talk, PhraseActions()) }
+
+    @Test fun cumlelerPaketsiz() = sheet("45-cumleler-paketsiz") {
+        PhrasesContent(saved, talk.copy(theirs = Language.Japanese, draft = "Otelim nerede?"), PhraseActions())
+    }
+
+    @Test fun gosterUyari() = shoot("46-goster-uyari") {
+        CeviriTheme(Material.Yosun, ThemeChoice.Light) { ShowScreen("How much is this?", Language.English, {}, {}, Notice.NoVoice(Language.English)) }
+    }
 
     @Test fun gecmis() = sheet("43-gecmis") { HistoryContent(talk.turns, {}, {}) }
 

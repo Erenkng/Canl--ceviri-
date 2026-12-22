@@ -1,5 +1,13 @@
 # Değişiklikler
 
+## 1.1.0
+
+- **Dili kendisi tanır:** Çevir bölümüne yapıştırdığın ya da başka uygulamadan gönderdiğin metnin dilini anlar ve çeviriyi ona göre kurar. Karşılıklı konuşmanın dilleri değişmez.
+- **Hazır cümleler:** Çubuktaki yer imi düğmesinden açılır. Dokunduğun cümle karşındakinin dilinde bütün ekranda açılır ve okunur. Kendi cümlelerini ekleyebilirsin; bir kez çevrilen cümle saklanır.
+- Çevir bölümünde dilleri değiştirmek artık karşılıklı konuşmanın dillerini değiştirmez.
+- Yazı yazıldıktan sonra inen dil paketi, bekleyen yazıyı kendiliğinden çevirir.
+- Sesle ilgili uyarılar tam ekran gösterimde de görünür.
+
 ## 1.0.0
 
 İlk sürüm.

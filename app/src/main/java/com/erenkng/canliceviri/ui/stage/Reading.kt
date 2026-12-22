@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.erenkng.canliceviri.Conversation
 import com.erenkng.canliceviri.Language
+import com.erenkng.canliceviri.Notice
 import com.erenkng.canliceviri.R
 import com.erenkng.canliceviri.Side
 import com.erenkng.canliceviri.ui.QuietButton
@@ -74,7 +77,9 @@ fun CoverScreen(state: Conversation, modifier: Modifier = Modifier, opening: () 
 
 /** Yazılanı bütün ekranda karşıdakine gösterir. */
 @Composable
-fun ShowScreen(text: String, language: Language, onSpeak: () -> Unit, onClose: () -> Unit) = Box(Modifier.fillMaxSize()) {
+fun ShowScreen(
+    text: String, language: Language, onSpeak: () -> Unit, onClose: () -> Unit, notice: Notice? = null, actions: StageActions = StageActions(),
+) = Box(Modifier.fillMaxSize()) {
     var turned by rememberSaveable { mutableStateOf(false) }
     val angle by animateFloatAsState(if (turned) 180f else 0f, spring(0.85f, 260f), label = "dönüş")
     val p = LocalPalette.current
@@ -90,4 +95,10 @@ fun ShowScreen(text: String, language: Language, onSpeak: () -> Unit, onClose: (
             QuietButton(R.drawable.ic_speak, stringResource(R.string.speak), onSpeak, Modifier.weight(1f), color = p.panel)
         }
     }
+    // "Ses yok" gibi uyarılar bu ekranın altında kalmasın.
+    NoticeBar(
+        notice, actions,
+        Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(start = 20.dp, end = 20.dp, bottom = 100.dp).fillMaxWidth().height(BAR_HEIGHT.dp),
+    )
 }

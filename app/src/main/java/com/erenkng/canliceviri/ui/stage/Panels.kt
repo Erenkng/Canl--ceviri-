@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.erenkng.canliceviri.Conversation
 import com.erenkng.canliceviri.Language
 import com.erenkng.canliceviri.Mode
@@ -109,8 +111,10 @@ fun FacePanel(side: Side, state: Conversation, level: () -> Float, actions: Stag
 }
 
 @Composable
-private fun Talk(side: Side, state: Conversation, level: () -> Float, actions: StageActions, label: String? = null) {
-    val language = state.language(side)
+private fun Talk(
+    side: Side, state: Conversation, level: () -> Float, actions: StageActions, label: String? = null,
+    language: Language = state.language(side), onPickLanguage: () -> Unit = { actions.pickLanguage(side) },
+) {
     TalkButton(
         language = language,
         label = label ?: language.talk,
@@ -119,7 +123,7 @@ private fun Talk(side: Side, state: Conversation, level: () -> Float, actions: S
         level = level,
         onTalk = { actions.talk(side) },
         onDownload = { actions.download(language) },
-        onPickLanguage = { actions.pickLanguage(side) },
+        onPickLanguage = onPickLanguage,
     )
 }
 
@@ -230,7 +234,7 @@ fun WritePanel(state: Conversation, level: () -> Float, actions: StageActions, c
     if (compact && state.draftTranslation.isNotEmpty()) {
         Text(
             state.draftTranslation, Modifier.padding(horizontal = 8.dp), p.ink,
-            style = Type.BubbleLatest.inLanguage(state.theirs), maxLines = 3, overflow = TextOverflow.Ellipsis,
+            style = Type.BubbleLatest.inLanguage(state.writeTo), maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
     }
     val hint = stringResource(R.string.write_hint)
@@ -238,7 +242,7 @@ fun WritePanel(state: Conversation, level: () -> Float, actions: StageActions, c
         state.draft,
         actions.write,
         Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).semantics { contentDescription = hint },
-        textStyle = Type.Title.copy(color = p.ink).inLanguage(state.mine),
+        textStyle = Type.Title.copy(color = p.ink).inLanguage(state.writeFrom),
         cursorBrush = SolidColor(p.action),
         decorationBox = { field ->
             Box {
@@ -250,10 +254,14 @@ fun WritePanel(state: Conversation, level: () -> Float, actions: StageActions, c
     val listening = state.listening == Side.Mine
     val missing = state.missingPack
     if (missing != null || listening) {
-        Talk(if (missing == null || missing == state.mine) Side.Mine else Side.Theirs, state, level, actions)
+        val source = missing == null || missing == state.writeFrom
+        Talk(
+            if (source) Side.Mine else Side.Theirs, state, level, actions,
+            language = if (source) state.writeFrom else state.writeTo, onPickLanguage = { actions.pickWriteLanguage(source) },
+        )
     } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val written = state.draft.isNotBlank()
-        LanguageButton(state.mine, Modifier.weight(1f)) { actions.pickLanguage(Side.Mine) }
+        LanguageButton(state.writeFrom, Modifier.weight(1f), state.direction?.spotted == true) { actions.pickWriteLanguage(true) }
         if (state.draft.isEmpty()) QuietButton(R.drawable.ic_paste, stringResource(R.string.write_paste), actions.paste, Modifier.width(60.dp))
         else QuietButton(R.drawable.ic_close, stringResource(R.string.write_clear), { actions.write("") }, Modifier.width(60.dp))
         QuietButton(R.drawable.ic_mic, stringResource(R.string.write_dictate), { actions.talk(Side.Mine) }, Modifier.width(60.dp))
@@ -266,11 +274,15 @@ fun WritePanel(state: Conversation, level: () -> Float, actions: StageActions, c
 }
 
 @Composable
-private fun LanguageButton(language: Language, modifier: Modifier, onClick: () -> Unit) {
+private fun LanguageButton(language: Language, modifier: Modifier, spotted: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Pressable(onClick, p.ground, SmoothCorners(Corners.InPanel), modifier.height(60.dp)) {
-        Text(language.title, Modifier.weight(1f, fill = false), p.ink, style = Type.Button, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Glyph(R.drawable.ic_chevron, null, p.ink, Modifier.padding(start = 2.dp), 20.dp)
+        Column(Modifier.weight(1f, fill = false).padding(start = 12.dp).then(if (spotted) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)) {
+            if (spotted) Text(stringResource(R.string.write_spotted), color = p.muted, style = Type.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // "Ukraynaca" dar ekranda kesilmesin, biraz küçülsün.
+            Text(language.title, color = p.ink, style = Type.Button, maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, Type.Button.fontSize, 0.5.sp))
+        }
+        Glyph(R.drawable.ic_chevron, null, p.ink, Modifier.padding(start = 2.dp, end = 8.dp), 20.dp)
     }
 }
 
@@ -284,15 +296,15 @@ fun WriteResult(state: Conversation, actions: StageActions) = PanelColumn {
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp), Alignment.BottomStart) {
             Text(
                 text, Modifier.verticalScroll(rememberScrollState()).fillMaxWidth(), p.ink,
-                style = Type.Caption.inLanguage(state.theirs),
+                style = Type.Caption.inLanguage(state.writeTo),
             )
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LanguageButton(state.theirs, Modifier.weight(1f)) { actions.pickLanguage(Side.Theirs) }
+        LanguageButton(state.writeTo, Modifier.weight(1f)) { actions.pickWriteLanguage(false) }
         QuietButton(R.drawable.ic_swap, stringResource(R.string.swap), actions.swap, Modifier.width(60.dp))
         QuietButton(
-            R.drawable.ic_speak, stringResource(R.string.speak), { actions.speak(text, state.theirs); actions.keep() },
+            R.drawable.ic_speak, stringResource(R.string.speak), { actions.speak(text, state.writeTo); actions.keep() },
             Modifier.width(60.dp), text.isNotEmpty(),
         )
         QuietButton(
@@ -306,7 +318,7 @@ fun WriteResult(state: Conversation, actions: StageActions) = PanelColumn {
 @Composable
 fun ModeBar(mode: Mode, actions: StageActions, cover: CoverState) {
     val p = LocalPalette.current
-    val icons = LocalDensity.current.fontScale > 1.25f
+    val icons = LocalDensity.current.fontScale > 1.15f
     Row(
         Modifier.fillMaxSize().clip(SmoothCorners(Corners.Bar)).background(p.other).padding(Corners.BarInset),
         Arrangement.spacedBy(4.dp),
@@ -336,6 +348,7 @@ fun ModeBar(mode: Mode, actions: StageActions, cover: CoverState) {
             val on = cover == CoverState.Active
             BarIcon(R.drawable.ic_cover, stringResource(if (on) R.string.cover_hide else R.string.cover_show), on, actions.toggleCover)
         }
+        BarIcon(R.drawable.ic_bookmark, stringResource(R.string.phrases), false, actions.openPhrases)
         BarIcon(R.drawable.ic_tune, stringResource(R.string.settings), false, actions.openSettings)
     }
 }

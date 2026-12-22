@@ -43,8 +43,11 @@ class StageActions(
     val talk: (Side) -> Unit = {},
     val download: (Language) -> Unit = {},
     val pickLanguage: (Side) -> Unit = {},
+    /** Çevir bölümünün kaynak (true) ya da hedef dili. */
+    val pickWriteLanguage: (Boolean) -> Unit = {},
     val setMode: (Mode) -> Unit = {},
     val openSettings: () -> Unit = {},
+    val openPhrases: () -> Unit = {},
     val speak: (String, Language) -> Unit = { _, _ -> },
     val copy: (String) -> Unit = {},
     val write: (String) -> Unit = {},

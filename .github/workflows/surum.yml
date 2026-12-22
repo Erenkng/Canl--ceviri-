@@ -1,9 +1,10 @@
 name: Sürüm
 
-# Her itmede ve çekme isteğinde: testler + APK.
-# Varsayılan dalda gradle.properties içindeki sürüm henüz yayınlanmadıysa: yeni GitHub sürümü.
+# Çekme isteğinde: testler + APK.
+# main dalında ayrıca, gradle.properties içindeki sürüm henüz yayınlanmadıysa: yeni GitHub sürümü.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -87,7 +88,7 @@ jobs:
 
   yayinla:
     needs: apk
-    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

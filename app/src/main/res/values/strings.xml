@@ -14,6 +14,7 @@
     <string name="write_show">Büyüt ve göster</string>
     <string name="write_paste">Yapıştır</string>
     <string name="write_dictate">Söyleyerek yaz</string>
+    <string name="write_spotted">Algılandı</string>
     <string name="write_clear">Yazıyı sil</string>
     <string name="translation_hint">Çeviri burada görünecek.</string>
     <string name="speak">Sesli oku</string>
@@ -25,7 +26,7 @@
     <string name="cover_show">Arka ekranda göster</string>
     <string name="cover_hide">Arka ekranı kapat</string>
 
-    <string name="pack_download">%1$s paketini indir, yaklaşık 30 MB</string>
+    <string name="pack_download">%1$s paketini indir, yaklaşık 30\u00A0MB</string>
     <string name="pack_downloading">%1$s paketi iniyor</string>
     <string name="pack_progress">İniyor</string>
     <string name="pack_ready">Telefonda</string>
@@ -40,15 +41,22 @@
     <string name="swap">Dilleri değiştir</string>
     <string name="choose_mine">Senin dilin</string>
     <string name="choose_theirs">Karşındakinin dili</string>
+    <string name="choose_from">Hangi dilden</string>
+    <string name="choose_to">Hangi dile</string>
     <string name="material">Malzeme</string>
     <string name="theme">Tema</string>
     <string name="theme_system">Telefona uy</string>
     <string name="theme_light">Açık</string>
     <string name="theme_dark">Koyu</string>
     <string name="auto_speak">Çeviriyi sesli oku</string>
-    <string name="auto_speak_info">Karşılıklı konuşurken her çeviri kendiliğinden okunur.</string>
+    <string name="auto_speak_info">Karşılıklı konuşurken ve hazır cümle gösterirken çeviri kendiliğinden okunur.</string>
     <string name="rotate_other">Üst yarıyı karşıya çevir</string>
     <string name="rotate_other_info">Telefon masadayken karşındaki düz okur.</string>
+    <string name="phrases">Hazır cümleler</string>
+    <string name="phrases_info">Dokununca karşındakinin dilinde açılır.</string>
+    <string name="phrase_hint">Fıstığa alerjim var…</string>
+    <string name="phrase_add">Cümleyi ekle</string>
+
     <string name="history">Geçmiş</string>
     <string name="history_info">Konuşmalar yalnızca bu telefonda durur.</string>
     <string name="history_empty">Henüz konuşma yok. Çevirdiklerin burada birikir.</string>

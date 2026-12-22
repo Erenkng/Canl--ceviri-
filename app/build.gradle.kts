@@ -74,6 +74,7 @@ dependencies {
     implementation(libs.core)
     implementation(libs.coroutines.play)
     implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

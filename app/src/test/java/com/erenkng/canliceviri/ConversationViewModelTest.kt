@@ -5,6 +5,7 @@ import com.erenkng.canliceviri.engine.SpeechEvent.Failed
 import com.erenkng.canliceviri.engine.SpeechEvent.Final
 import com.erenkng.canliceviri.engine.SpeechEvent.Partial
 import com.erenkng.canliceviri.engine.SpeechFailure
+import com.erenkng.canliceviri.engine.confident
 import com.erenkng.canliceviri.ui.ConversationViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,12 +28,14 @@ class ConversationViewModelTest {
     private val translator = FakeTranslator()
     private val voice = FakeVoice()
     private val history = FakeHistory()
+    private val spotter = FakeSpotter()
+    private val phrases = FakePhrases("Bu ne kadar?")
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.model(speech: FakeSpeech = FakeSpeech(), settings: Settings = Settings()) =
-        ConversationViewModel(translator, speech, voice, history, FakeSettings(settings)) { 1000L }.also { advanceUntilIdle() }
+        ConversationViewModel(translator, spotter, speech, voice, history, phrases, FakeSettings(settings)) { 1000L }.also { advanceUntilIdle() }
 
     @Test
     fun `soylenen cevrilir, okunur ve gecmise yazilir`() = runTest(dispatcher) {
@@ -151,10 +154,11 @@ class ConversationViewModelTest {
         vm.setMode(Mode.Write)
         vm.write("Merhaba")
         advanceUntilIdle()
-        vm.swapLanguages()
+        vm.swapWriting()
         advanceUntilIdle()
         val s = vm.state.value
-        assertEquals(Language.English to Language.Turkish, s.mine to s.theirs)
+        assertEquals(Language.English to Language.Turkish, s.writeFrom to s.writeTo)
+        assertEquals("konuşmanın dilleri yerinde kalır", Language.Turkish to Language.English, s.mine to s.theirs)
         assertEquals("[en] Merhaba", s.draft)
         assertEquals("[tr] [en] Merhaba", s.draftTranslation)
     }
@@ -196,5 +200,116 @@ class ConversationViewModelTest {
         vm.clearHistory()
         advanceUntilIdle()
         assertTrue(vm.past.value.isEmpty() && history.turns.isEmpty())
+    }
+
+    private val message = "Wo treffen wir uns morgen?"
+
+    @Test
+    fun `yapistirilan mesajin dili taninir, konusma bozulmaz`() = runTest(dispatcher) {
+        translator.ready += Language.German
+        spotter.guesses[message] = mapOf(Language.German to 0.98f)
+        val vm = model()
+        vm.open(message)
+        advanceUntilIdle()
+        var s = vm.state.value
+        assertEquals(Direction(Language.German, Language.Turkish, spotted = true), s.direction)
+        assertEquals("[tr] $message", s.draftTranslation)
+        assertEquals(Language.Turkish to Language.English, s.mine to s.theirs)
+        vm.keepDraft()
+        assertEquals(1, history.turns.size)
+        assertTrue("Almanca söz İngilizce konuşmaya karışmaz", vm.state.value.turns.isEmpty())
+        vm.write("")
+        advanceUntilIdle()
+        s = vm.state.value
+        assertEquals("silinince kendi dillerine döner", Language.Turkish to Language.English, s.writeFrom to s.writeTo)
+    }
+
+    @Test
+    fun `emin olunmayan dil yonu degistirmez`() = runTest(dispatcher) {
+        val current = Language.Turkish
+        assertNull(emptyMap<Language, Float>().confident(current))
+        assertNull(mapOf(Language.Italian to 0.4f).confident(current))
+        assertNull(mapOf(Language.Italian to 0.65f, Language.Turkish to 0.3f).confident(current))
+        assertEquals(Language.Italian, mapOf(Language.Italian to 0.9f).confident(current))
+    }
+
+    @Test
+    fun `klavyeden yapistirma taninir, tek tek yazmak taninmaz`() = runTest(dispatcher) {
+        translator.ready += Language.German
+        spotter.guesses[message] = mapOf(Language.German to 0.98f)
+        val vm = model()
+        vm.setMode(Mode.Write)
+        message.indices.forEach { vm.write(message.take(it + 1)) }
+        advanceUntilIdle()
+        assertNull(vm.state.value.direction)
+        vm.write("")
+        vm.write(message)
+        advanceUntilIdle()
+        assertEquals(Language.German, vm.state.value.writeFrom)
+    }
+
+    @Test
+    fun `paket inince bekleyen yazi cevrilir`() = runTest(dispatcher) {
+        translator.ready.clear()
+        translator.strict = true
+        val vm = model()
+        vm.setMode(Mode.Write)
+        vm.write("Merhaba")
+        advanceUntilIdle()
+        assertEquals("", vm.state.value.draftTranslation)
+        vm.download(Language.Turkish)
+        advanceUntilIdle()
+        assertEquals("[en] Merhaba", vm.state.value.draftTranslation)
+    }
+
+    @Test
+    fun `cevirde secilen dil konusmaya da gecer`() = runTest(dispatcher) {
+        val vm = model()
+        vm.setMode(Mode.Write)
+        vm.setWriteLanguage(source = false, Language.French)
+        advanceUntilIdle()
+        assertEquals(Language.French, vm.state.value.theirs)
+        vm.setWriteLanguage(source = false, Language.Turkish)
+        advanceUntilIdle()
+        assertEquals(Language.French to Language.Turkish, vm.state.value.writeFrom to vm.state.value.writeTo)
+        assertEquals(Language.Turkish, vm.state.value.mine)
+    }
+
+    @Test
+    fun `hazir cumle okunur, saklanir ve paket olmadan da acilir`() = runTest(dispatcher) {
+        translator.strict = true
+        val vm = model()
+        vm.loadPhrases()
+        advanceUntilIdle()
+        val phrase = vm.phrases.value.single()
+        assertEquals("[en] Bu ne kadar?", phrase.translations[Language.English])
+        translator.ready.clear()
+        translator.broken = true
+        val turn = vm.sayPhrase(phrase)
+        advanceUntilIdle()
+        assertEquals("[en] Bu ne kadar?", turn?.translated)
+        assertEquals("[en] Bu ne kadar?" to Language.English, voice.said.single())
+        assertEquals(1, vm.state.value.turns.size)
+    }
+
+    @Test
+    fun `cevirisi olmayan cumle eksik paketi soyler`() = runTest(dispatcher) {
+        val vm = model(settings = Settings(theirs = Language.Japanese))
+        vm.loadPhrases()
+        advanceUntilIdle()
+        assertNull(vm.sayPhrase(vm.phrases.value.single()))
+        assertEquals(Notice.PackFirst(Language.Japanese), vm.state.value.notice)
+    }
+
+    @Test
+    fun `cumle eklenir ve silinir`() = runTest(dispatcher) {
+        val vm = model()
+        vm.addPhrase("  Fıstığa alerjim var ")
+        advanceUntilIdle()
+        assertEquals("Fıstığa alerjim var", vm.phrases.value.first().text)
+        assertEquals("[en] Fıstığa alerjim var", vm.phrases.value.first().translations[Language.English])
+        vm.deletePhrase(vm.phrases.value.first().id)
+        advanceUntilIdle()
+        assertEquals(listOf("Bu ne kadar?"), vm.phrases.value.map { it.text })
     }
 }

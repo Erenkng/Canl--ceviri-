@@ -9,8 +9,10 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.erenkng.canliceviri.data.SqliteHistoryStore
+import com.erenkng.canliceviri.data.SqlitePhraseStore
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +49,31 @@ class AppTest {
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .setAction(Intent.ACTION_PROCESS_TEXT).putExtra(Intent.EXTRA_PROCESS_TEXT, "Kapı nerede?")
         ActivityScenario.launch<MainActivity>(intent).use { waitFor("Kapı nerede?") }
+    }
+
+    @Test
+    fun `hazir cumleler kaydedilir, cevirisiyle silinir`() = runTest {
+        val store = SqlitePhraseStore(ApplicationProvider.getApplicationContext())
+        val starters = store.all().size
+        assertTrue(starters > 0)
+        repeat(2) { store.add("Fıstığa alerjim var", Language.Turkish) }
+        val added = store.all().first()
+        assertEquals("aynı cümle iki kez girmez", starters + 1, store.all().size)
+        store.keepTranslation(added.id, Language.Arabic, "eski")
+        store.keepTranslation(added.id, Language.Arabic, "لدي حساسية من الفول السوداني")
+        assertEquals(mapOf(Language.Arabic to "لدي حساسية من الفول السوداني"), store.all().first().translations)
+        store.delete(added.id)
+        store.keepTranslation(added.id, Language.English, "geç kalan çeviri")
+        assertEquals(starters, store.all().size)
+    }
+
+    @Test
+    fun `hazir cumleler cubuktan acilir`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Speak English")
+            rule.onNodeWithContentDescription("Hazır cümleler").performClick()
+            waitFor("Bu ne kadar?")
+        }
     }
 
     @Test
