@@ -110,17 +110,20 @@ class SignScreensTest {
 
     @Test fun izin() = sign("70-isaret-izin", SignState(known = 250), camera = false)
 
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun izinKucukBuyukYazi() = sign("86-isaret-izin-kucuk-buyuk-yazi", SignState(), camera = false, insets = Insets(top = 24f, bottom = 48f), fontScale = 1.3f)
+
     @Test fun hazir() = sign("71-isaret-hazir", ready)
 
     @Test fun isaretEdiyor() = sign(
         "72-isaret-ediyor",
-        ready.copy(sight = Sight.Signing, words = said("ben" to "me", "su" to "water"), past = listOf("Merhaba", "Açım")),
+        ready.copy(sight = Sight.Signing, words = said("su" to "water", "nerede" to "where"), asking = true, past = listOf("Merhaba", "Anne hasta")),
     )
 
     @Test fun secenekler() = sign(
         "73-isaret-secenekler",
         ready.copy(
-            words = said("kitap" to "book", "nerede" to "where"), asking = true, options = listOf(word("ne zaman", "when"), word("kim", "who")),
+            words = said("kitap" to "book", "nerede" to "where"), asking = true, options = listOf(word("neden", "why"), word("kim", "who")),
         ), Material.Kil, bright = true,
     )
 
@@ -140,19 +143,19 @@ class SignScreensTest {
 
     @Test @Config(qualifiers = "w820dp-h740dp-xhdpi")
     fun katlanir() = sign(
-        "77-isaret-katlanir", ready.copy(sight = Sight.Signing, words = said("sen" to "you", "nasıl" to "how"), asking = true),
+        "77-isaret-katlanir", ready.copy(sight = Sight.Signing, words = said("baba" to "dad", "nerede" to "where"), asking = true),
         fold = Fold(Rect(410f, 0f, 410f, 740f), vertical = true, halfOpen = false, separating = true),
     )
 
     @Test @Config(qualifiers = "w384dp-h860dp-420dpi")
     fun masada() = sign(
-        "78-isaret-masada", ready.copy(words = said("çay" to "tea"), past = listOf("Merhaba")),
+        "78-isaret-masada", ready.copy(words = said("süt" to "milk"), past = listOf("Merhaba")),
         fold = Fold(Rect(0f, 430f, 384f, 430f), vertical = false, halfOpen = true, separating = true),
     )
 
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun kucukBuyukYazi() = sign(
-        "79-isaret-kucuk-buyuk-yazi", ready.copy(words = said("doktor" to "doctor", "nerede" to "where"), options = listOf(word("hemşire", "nurse"))),
+        "79-isaret-kucuk-buyuk-yazi", ready.copy(words = said("tuvalet" to "toilet", "nerede" to "where"), options = listOf(word("kim", "who"))),
         insets = Insets(top = 24f, bottom = 48f), fontScale = 1.3f,
     )
 

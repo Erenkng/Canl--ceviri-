@@ -2,12 +2,13 @@
 
 # Canlı Çeviri
 
-Yazdığını, karşılıklı konuşmayı ve dinlediğini çeviren Android uygulaması. Çeviri telefonda yapılır.
+Yazdığını, karşılıklı konuşmayı ve dinlediğini çeviren, işaret dilini yazıya döken Android uygulaması. Çeviri de el tanıma da telefonda yapılır.
 
 <p>
   <img src="docs/ekranlar/cevir.webp" width="24%" alt="Dili tanınmış Almanca bir mesajın çevirisi">
   <img src="docs/ekranlar/karsilikli.webp" width="24%" alt="Karşılıklı konuşma ekranı, üst yarı karşıdakine dönük">
   <img src="docs/ekranlar/konusurken.webp" width="24%" alt="Koyu temada konuşurken yanan kenar ışığı">
+  <img src="docs/ekranlar/isaret.webp" width="24%" alt="İşaret dili bölümü: kameradaki kişinin ellerine ve yüzüne ışık düşüyor, altta Su nerede yazıyor">
 </p>
 <img src="docs/ekranlar/katlanir.webp" width="73%" alt="Katlanır telefonda yan yana iki sayfa">
 
@@ -17,8 +18,21 @@ Yazdığını, karşılıklı konuşmayı ve dinlediğini çeviren Android uygul
 
 İngilizce dışındaki her dil için uygulama bir kere yaklaşık 30 MB'lık paket indirir. Sonrasında çeviri internetsiz çalışır. Yapıştırdığın metnin dili de telefonda tanınır.
 
+## İşaret dili
+
+Çubuktaki el simgesine dokununca ekran kameraya döner. Uygulama işaret edenin ellerini ve yüzünü okur, tanıdığı işaretleri yazıya döker.
+
+- Kalkan ya da çatılan kaş cümleyi soru yapar, iki yana sallanan baş “değil” ekler.
+- Emin olmadığı işareti yazmaz, hangisi olduğunu sorar.
+- **Cevap ver** deyip konuşursan söylediğin, karşındaki okusun diye büyük yazıyla çıkar.
+- Bilmediği işareti öğretebilirsin: sağ üstteki kitap simgesine dokun, anlamını yaz, işareti üç kez göster.
+
+Tek tek işaretleri okur, akıcı işaret dilini cümle cümle çevirmez. Yanılabilir; sağlık ya da hukuk gibi önemli işlerde bir işaret dili çevirmeni gerekir.
+
 ## Bilmen gerekenler
 
+- **Kamera** yalnızca işaret dili bölümü açıkken çalışır. Görüntü kaydedilmez ve telefondan çıkmaz. Öğrettiğin işaretlerden yalnızca el ve gövde noktaları telefonda saklanır.
+- **Google’a giden ölçümler:** Çeviriyi yapan [ML Kit](https://developers.google.com/ml-kit/terms) ve elleri bulan [MediaPipe](https://developers.google.com/edge/mediapipe/solutions/privacy), Google’a kullanım ve hız ölçümleri gönderir. Yazdıkların ve kameranın gördükleri bunların içinde yoktur.
 - **Konuşmayı yazıya dökme** telefonun kendi ses tanıma hizmetiyle yapılır. Telefona ve dile göre internet isteyebilir, ses o hizmetin sunucusuna gidebilir.
 - **Sesli okuma** için telefonda o dilin sesi yüklü olmalı.
 - **Arka kapak** düğmesi yalnızca telefon üreticisi uygulamalara izin veriyorsa görünür.
@@ -33,7 +47,7 @@ JDK 21 ve Android SDK 37.2 gerekir.
 ./gradlew assembleDebug       # denemelik APK
 ```
 
-Her çekme isteğinde GitHub, derlenen APK'yı sanal bir telefona da kurar. `tools/telefonda_dene.py` orada açılışı kare kare ölçer, tanıtımı gezer ve gerçek bir çeviri yapar. Ekran kayıtları iş akışının çıktılarında durur.
+Her çekme isteğinde GitHub, derlenen APK'yı sanal bir telefona da kurar. `tools/telefonda_dene.py` orada açılışı kare kare ölçer, tanıtımı gezer, gerçek bir çeviri yapar ve işaret bölümünde kamerayı bir insan resminin önüne götürür. Ekran kayıtları iş akışının çıktılarında durur.
 
 ### Yeni sürüm yayınlamak
 
@@ -55,4 +69,4 @@ Bunlar yoksa APK tek kullanımlık bir anahtarla imzalanır ve ön sürüm olara
 
 ## Lisanslar
 
-Yazı tipi [Geologica](licenses/Geologica-OFL.txt) (OFL), simgeler [Material Symbols](licenses/MaterialSymbols-APACHE.txt) (Apache 2.0).
+Yazı tipi [Geologica](licenses/Geologica-OFL.txt) (OFL), simgeler [Material Symbols](licenses/MaterialSymbols-APACHE.txt) (Apache 2.0). El ve yüz noktalarını [MediaPipe](https://github.com/google-ai-edge/mediapipe) bulur (Apache 2.0); modeli derleme sırasında Google’dan indirilir.

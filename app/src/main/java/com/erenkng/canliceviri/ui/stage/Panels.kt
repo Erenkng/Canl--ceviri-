@@ -53,6 +53,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.erenkng.canliceviri.Conversation
 import com.erenkng.canliceviri.Language
@@ -223,10 +224,15 @@ fun ListenSource(state: Conversation, level: () -> Float, actions: StageActions)
 private fun ListenButton(state: Conversation, level: () -> Float, actions: StageActions) =
     Talk(Side.Theirs, state, level, actions, stringResource(R.string.listen_to, state.theirs.title))
 
+/** Boş panelin ipucu. Dar yerde küçülür; en küçük hâliyle de sığmıyorsa yarım görünmesin diye hiç yazılmaz. */
 @Composable
-internal fun Hint(text: String, modifier: Modifier = Modifier) = Box(
+internal fun Hint(text: String, modifier: Modifier = Modifier) = BoxWithConstraints(
     modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), Alignment.BottomStart,
-) { Text(text, color = LocalPalette.current.muted, style = Type.Title) }
+) {
+    val style = Type.Title.copy(color = LocalPalette.current.muted, lineHeight = 1.19.em)
+    val size = fittingSize(text, style, Type.Title.fontSize.value.toInt() downTo 16)
+    if (size != null) Text(text, style = style.copy(fontSize = size.sp))
+}
 
 // Çevir
 

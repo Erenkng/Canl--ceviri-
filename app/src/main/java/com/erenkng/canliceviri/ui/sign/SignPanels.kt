@@ -39,8 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -109,7 +113,10 @@ fun CameraPanel(sign: SignStage, small: Boolean = false) = Column(Modifier.fillM
         Floating(R.drawable.ic_book, stringResource(R.string.signs), sign.actions.openSigns)
         if (sign.camera != null) Floating(R.drawable.ic_flip, stringResource(R.string.sign_flip), sign.actions.flip)
     }
-    Spacer(Modifier.weight(1f))
+    val density = LocalDensity.current.density
+    Spacer(
+        Modifier.weight(1f).fillMaxWidth().onPlaced { sign.light.room = it.boundsInRoot().run { Rect(left / density, top / density, right / density, bottom / density) } },
+    )
     if (sign.camera == null) {
         Text(stringResource(R.string.sign_camera), Modifier.padding(horizontal = 8.dp), p.ink, style = Type.Title)
         if (!small) Text(stringResource(R.string.sign_camera_info), Modifier.padding(horizontal = 8.dp, vertical = 6.dp), p.muted, style = Type.Body)

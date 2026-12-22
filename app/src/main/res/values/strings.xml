@@ -38,7 +38,7 @@
     <string name="sign_close">İşaret dilinden çık</string>
     <string name="sign_flip">Öbür kameraya geç</string>
     <string name="sign_camera">İşaretleri kamera okur</string>
-    <string name="sign_camera_info">Yalnızca bu bölüm açıkken bakar. Görüntü kaydedilmez ve telefondan çıkmaz.</string>
+    <string name="sign_camera_info">Yalnızca bu bölüm açıkken bakar. Görüntü kaydedilmez ve telefondan çıkmaz, Google’a yalnızca kullanım ölçümü gider.</string>
     <string name="sign_camera_allow">Kameraya izin ver</string>
     <string name="sign_opening">Hazırlanıyor</string>
     <string name="sign_nobody">Yüz ve eller kadraja girsin</string>

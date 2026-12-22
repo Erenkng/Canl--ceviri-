@@ -31,6 +31,9 @@ class HandLight(frame: SignFrame? = null, private val mirrored: () -> Boolean = 
     /** Işığın düşeceği son kare; yoksa var olan ışık söner. */
     var frame by mutableStateOf(frame)
 
+    /** Örnek kişinin durabileceği boş yer. */
+    var room by mutableStateOf(Rect.Zero)
+
     /** Bölüm açılırken ekrana yayılan halka. */
     var ring by mutableStateOf<Ring?>(null)
 
@@ -99,7 +102,7 @@ class HandLight(frame: SignFrame? = null, private val mirrored: () -> Boolean = 
 
     private inner class Brush(val frame: SignFrame, panel: Rect, val columns: Int, val cellX: Float, val cellY: Float) {
         private val sample = frame is Mime.Frame
-        private val picture = if (sample) mimeIn(panel) else pictureIn(panel, frame.ratio)
+        private val picture = if (sample) mimeIn(room) else pictureIn(panel, frame.ratio)
         private val mirror = !sample && mirrored()
 
         // Işık görüntünün dışına taşmasın.
@@ -109,6 +112,7 @@ class HandLight(frame: SignFrame? = null, private val mirrored: () -> Boolean = 
         private val lastRow = floor(picture.bottom / cellY).toInt() - 1
 
         fun paint() {
+            if (picture.isEmpty) return
             for (hand in intArrayOf(LEFT_HAND, RIGHT_HAND)) if (frame.sees(hand)) {
                 val palm = (at(hand + 9) - at(hand)).getDistance()
                 val thick = (palm * 0.17f).coerceIn(3.6f, 12f)
@@ -186,9 +190,10 @@ internal fun SignFrame.on(picture: Rect, point: Int, mirrored: Boolean): Offset 
     return picture.center + Offset(if (mirrored) -x else x, (y(point) - 0.5f) * scale)
 }
 
-/** Kamera kapalıyken ışığın canlandırdığı kişi, yazının üstünde kalan yerde durur. */
-private fun mimeIn(panel: Rect): Rect {
-    val room = Rect(panel.left, panel.top + 64f, panel.right, panel.bottom - 176f)
-    val height = min(max(room.height, 1f), room.width / Mime.RATIO)
-    return Rect(room.center - Offset(height * Mime.RATIO / 2, height / 2), room.center + Offset(height * Mime.RATIO / 2, height / 2))
+/** Örnek kişi boş yere sığdığı kadar büyür. Seçilemeyecek kadar küçülecekse hiç çizilmez. */
+private fun mimeIn(room: Rect): Rect {
+    val height = min(room.height, room.width / Mime.RATIO)
+    if (height < 120f) return Rect.Zero
+    val half = Offset(height * Mime.RATIO / 2, height / 2)
+    return Rect(room.center - half, room.center + half)
 }

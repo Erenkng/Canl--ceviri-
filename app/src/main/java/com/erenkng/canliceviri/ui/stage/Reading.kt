@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -58,19 +60,25 @@ import com.erenkng.canliceviri.ui.theme.Type
 /** Kelimeleri bölmeden sığdığı en büyük puntoyla yazar; en küçüğü de sığmazsa kaydırılır. */
 @Composable
 private fun BigText(text: String, language: Language, modifier: Modifier = Modifier) = BoxWithConstraints(modifier) {
-    val measurer = rememberTextMeasurer()
     val style = Type.Title.copy(color = LocalPalette.current.ink, lineHeight = 1.14.em, localeList = LocaleList(language.tag))
-    // Compose'un kendi sığdırması yer yalnız boyca açılınca büyümüyor, klavye kapanınca yazı küçük kalıyordu.
-    val size = remember(measurer, text, style, constraints) {
-        (64 downTo 20 step 2).firstOrNull {
-            val laid = measurer.measure(text, style.copy(fontSize = it.sp), constraints = Constraints(maxWidth = constraints.maxWidth))
-            laid.size.height <= constraints.maxHeight && laid.multiParagraph.minIntrinsicWidth <= constraints.maxWidth
-        } ?: 18
-    }
+    val size = fittingSize(text, style, 64 downTo 20 step 2) ?: 18
     BasicText(
         text, Modifier.verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite },
         style = style.copy(fontSize = size.sp),
     )
+}
+
+/** Yazının, kelimeleri bölünmeden sığdığı ilk punto; hiçbiriyle sığmıyorsa null. */
+@Composable
+internal fun BoxWithConstraintsScope.fittingSize(text: String, style: TextStyle, sizes: IntProgression): Int? {
+    val measurer = rememberTextMeasurer()
+    // Compose'un kendi sığdırması yer yalnız boyca açılınca büyümüyor, klavye kapanınca yazı küçük kalıyordu.
+    return remember(measurer, text, style, constraints) {
+        sizes.firstOrNull {
+            val laid = measurer.measure(text, style.copy(fontSize = it.sp), constraints = Constraints(maxWidth = constraints.maxWidth))
+            laid.size.height <= constraints.maxHeight && laid.multiParagraph.minIntrinsicWidth <= constraints.maxWidth
+        }
+    }
 }
 
 /** Katlanır telefonun arka kapağı: karşındaki, çeviriyi buradan okur. Konuşma düğmeleri içeridedir. */
