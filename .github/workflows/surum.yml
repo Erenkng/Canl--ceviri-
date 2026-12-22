@@ -1,6 +1,6 @@
 name: Sürüm
 
-# Çekme isteğinde: testler + APK.
+# Çekme isteğinde: testler + APK + APK'nın sanal telefonda denenmesi.
 # main dalında ayrıca, gradle.properties içindeki sürüm henüz yayınlanmadıysa: yeni GitHub sürümü.
 on:
   push:
@@ -85,6 +85,52 @@ jobs:
           path: |
             app/build/ekranlar
             app/build/reports/tests
+
+  # Derlenen APK'yı gerçek bir Android'e kurar: açılışı ölçer, tanıtımı gezer, gerçek çeviri yapar.
+  telefon:
+    needs: apk
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        android: [30, 31, 36]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk
+          path: cikti
+
+      - name: Sanal telefonu aç
+        run: |
+          sudo chmod 666 /dev/kvm
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          resim="system-images;android-${{ matrix.android }};google_apis;x86_64"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator platform-tools "$resim" > /dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n telefon -k "$resim"
+          printf '%s\n' hw.lcd.width=720 hw.lcd.height=1560 hw.lcd.density=300 hw.keyboard=yes >> "$ANDROID_AVD_HOME/telefon.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd telefon -cores 4 -memory 4096 -gpu swiftshader_indirect \
+            -no-window -no-audio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+
+      - name: APK'yı dene
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet opencv-python-headless
+          "$RUNNER_TEMP/py/bin/python" tools/telefonda_dene.py cikti/*.apk deneme
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: telefon-${{ matrix.android }}
+          path: |
+            deneme
+            emulator.log
 
   yayinla:
     needs: apk

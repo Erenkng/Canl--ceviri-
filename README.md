@@ -33,6 +33,8 @@ JDK 21 ve Android SDK 37.2 gerekir.
 ./gradlew assembleDebug       # denemelik APK
 ```
 
+Her çekme isteğinde GitHub, derlenen APK'yı sanal bir telefona da kurar. `tools/telefonda_dene.py` orada açılışı kare kare ölçer, tanıtımı gezer ve gerçek bir çeviri yapar. Ekran kayıtları iş akışının çıktılarında durur.
+
 ### Yeni sürüm yayınlamak
 
 1. `gradle.properties` içindeki `surum` satırını yükselt.
