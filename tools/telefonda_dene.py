@@ -21,11 +21,14 @@ STYLES = Path(__file__).parent.parent / "app/src/main/res/values/acilis.xml"
 FULL = (2 * 286 + 92) * 288 / 1536  # acilis_logosu.xml içindeki açılmış logonun boyu, dp
 HOME = "^Yapıştır$"  # uygulama Çevir bölümüyle açılır; bu düğme Türkçe paketi inince gelir
 PACK_LOGS = ("TranslateDLManager", "TranslateModelLoader", "RemoteModelFileManager")  # dil paketini indiren kütüphane
+problems = []  # açılıştaki kusurlar; kalan adımlar yine denensin diye sonda bildirilir
 
 
 def fail(why):
     # Klavyenin kendi indirmeleri de aynı adla yazılıyor, onProgress satırları onların.
     print("\nTelefonun günlüğünden:", shell(f"logcat -d -v time -s CanliCeviri DownloadManager AndroidRuntime:E {' '.join(PACK_LOGS)} | grep -v onProgress"), sep="\n")
+    print("\nÇökme kaydı:", shell("logcat -d -b crash -v time | tail -n 90"), sep="\n")
+    print("Önde duran:", shell("dumpsys activity activities | grep -E 'ResumedActivity|topResumed' | head -n 3"))
     sys.exit(f"::error::{why}")
 
 
@@ -117,6 +120,8 @@ def measure(video, style, unit):
         height, width = image.shape[:2]
         top = (height - width) // 2
         middle = image[top:top + width]  # saat ve pil dışarıda kalsın
+        if not frames and (np.abs(middle[:, [0, 1, -2, -1]] - ground).max(axis=2) > 12).mean() > 0.05:
+            continue  # pencere daha büyüyor, iki yanında ana ekran görünüyor
         first, second = (np.abs(middle - color).sum(axis=2) < 60 for color in (other, mine))
         picture = draw(first, second)
         if not first.any() or not second.any():
@@ -136,15 +141,27 @@ def draw(first, second, across=40):
             for y in range(0, first.shape[0] - 2 * step + 1, 2 * step)]
 
 
+class Wrong(Exception):
+    pass
+
+
 def check(name, frames):
+    try:
+        inspect(name, frames)
+    except Wrong as why:
+        problems.append(f"{name}: {why}")
+        print("  HATA:", why, flush=True)
+
+
+def inspect(name, frames):
     def wrong(why, at):
         near = frames[max(at - 1, 0):at + 3]
         print("", *("   ".join(rows) for rows in zip(*(picture for *_, picture in near))), sep="\n")
-        fail(f"{name}: {why}")
+        raise Wrong(why)
 
     start = next((i for i, (_, wide, *_) in enumerate(frames) if wide), None)
     if start is None:
-        fail(f"{name}: açılışta logo hiç görünmedi, {len(frames)} kare")
+        raise Wrong(f"açılışta logo hiç görünmedi, {len(frames)} kare")
     # İki yarı ayrılmaya başlayınca kapladığı kutu kare olmaktan çıkar.
     square = [not wide or 0.96 < tall / wide < 1.04 for _, wide, tall, *_ in frames]
     apart = next((i for i in range(start, len(frames)) if not square[i]), None)
@@ -201,11 +218,12 @@ def main():
     tap("^Yaz, yapıştır ya da söyle$")
     shell("input text Merhaba")
     print("  çevirisi:", find("^(Hello|Hi)", 60)[0], flush=True)
-    shell("input keyevent BACK")
 
     print("\nBaşka uygulamadan gelen Almanca metin", flush=True)
-    shell(f"am start -W -a android.intent.action.SEND -t text/plain -n {APP}/.MainActivity "
-          "--es android.intent.extra.TEXT 'Wo ist der nächste Bahnhof?'")
+    shell("input keyevent HOME")
+    time.sleep(2)
+    print(shell(f"am start -W -a android.intent.action.SEND -t text/plain -n {APP}/.MainActivity "
+                "--es android.intent.extra.TEXT 'Wo ist der nächste Bahnhof?'").strip(), flush=True)
     find("^Almanca$")
     tap("^Almanca paketini indir")
     print("  çevirisi:", find("istasyon|gar|tren", 240)[0], flush=True)
@@ -220,6 +238,8 @@ def main():
     crash = shell("logcat -d -b crash")
     if APP in crash:
         fail(f"uygulama çöktü:\n{crash}")
+    if problems:
+        fail("; ".join(problems))
     print("\nHepsi tamam, çökme yok.")
 
 
