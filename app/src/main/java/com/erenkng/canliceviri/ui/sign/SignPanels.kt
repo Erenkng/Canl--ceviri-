@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -191,19 +192,26 @@ private fun ColumnScope.Captions(sign: SignStage, small: Boolean) {
             Text(knownText(state), Modifier.weight(1f, fill = false).padding(start = 18.dp), p.ink, style = Type.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Glyph(R.drawable.ic_chevron, null, p.ink, Modifier.padding(start = 2.dp, end = 12.dp), 20.dp)
         }
-    } else LazyColumn(
-        Modifier.weight(1f).fillMaxWidth(),
-        list,
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 20.dp),
-        reverseLayout = true,
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
-    ) {
-        if (state.words.isNotEmpty()) item("cümle") { Sentence(state, Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.speak)) { actions.speak(state.sentence) }) }
-        itemsIndexed(past, key = { i, _ -> past.size - i }) { i, sentence ->
-            Text(
-                sentence, Modifier.animateItem().fillMaxWidth().clickable(onClickLabel = stringResource(R.string.speak)) { actions.speak(sentence) },
-                if (i == 0 && state.words.isEmpty()) p.ink else p.muted, style = Type.BubbleLatest,
-            )
+    } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        // Açık katlanır ekranda yer bol: cümle büyür, uzaktan da okunur. En uzun kelime yine bir satıra sığmalı.
+        val widest = with(LocalDensity.current) { Type.Caption.fontSize.toDp() } * 7
+        val big = minOf(maxHeight / 320.dp, maxWidth / widest).coerceIn(1f, 1.7f)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            list,
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 20.dp),
+            reverseLayout = true,
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
+        ) {
+            if (state.words.isNotEmpty()) item("cümle") {
+                Sentence(state, big, Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.speak)) { actions.speak(state.sentence) })
+            }
+            itemsIndexed(past, key = { i, _ -> past.size - i }) { i, sentence ->
+                Text(
+                    sentence, Modifier.animateItem().fillMaxWidth().clickable(onClickLabel = stringResource(R.string.speak)) { actions.speak(sentence) },
+                    if (i == 0 && state.words.isEmpty()) p.ink else p.muted, style = Type.BubbleLatest,
+                )
+            }
         }
     }
 
@@ -234,7 +242,7 @@ private fun ColumnScope.Captions(sign: SignStage, small: Boolean) {
 
 /** Yeni kelime ışığın renginde gelir, sonra yazının rengine oturur. */
 @Composable
-private fun Sentence(state: SignState, modifier: Modifier) {
+private fun Sentence(state: SignState, big: Float, modifier: Modifier) {
     val p = LocalPalette.current
     val fresh = remember(state.words.size) { Animatable(1f) }
     LaunchedEffect(state.words.size) { fresh.animateTo(0f, tween(900, 250)) }
@@ -246,7 +254,8 @@ private fun Sentence(state: SignState, modifier: Modifier) {
             append(text.take(from))
             withStyle(SpanStyle(lerp(p.ink, p.action, fresh.value))) { append(text.drop(from)) }
         },
-        modifier.semantics { liveRegion = LiveRegionMode.Polite }, p.ink, style = Type.Caption,
+        modifier.semantics { liveRegion = LiveRegionMode.Polite }, p.ink,
+        style = Type.Caption.copy(fontSize = Type.Caption.fontSize * big, lineHeight = Type.Caption.lineHeight * big),
     )
 }
 
