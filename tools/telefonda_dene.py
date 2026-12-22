@@ -11,6 +11,7 @@ Gerekenler: adb, opencv-python-headless, ANDROID_HOME
 """
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -25,7 +26,7 @@ STYLES = Path(__file__).parent.parent / "app/src/main/res/values/acilis.xml"
 FULL = (2 * 286 + 92) * 288 / 1536  # acilis_logosu.xml içindeki açılmış logonun boyu, dp
 HOME = "^Yapıştır$"  # uygulama Çevir bölümüyle açılır; bu düğme Türkçe paketi inince gelir
 PACK_LOGS = ("TranslateDLManager", "TranslateModelLoader", "RemoteModelFileManager")  # dil paketini indiren kütüphane
-WALK = Path(os.environ["ANDROID_HOME"]) / "emulator/resources/macros/Walk_to_image_room"  # kamerayı duvardaki resmin önüne götürür
+WALK = Path(os.environ["ANDROID_HOME"]) / "emulator/resources/macros/Walk_to_image_room"  # kamerayı duvardaki resmin karşısına götürür
 problems = []  # açılıştaki kusurlar; kalan adımlar yine denensin diye sonda bildirilir
 
 
@@ -226,6 +227,25 @@ def inspect(frames):
     print(f"  tamam: {len(sizes)} karede {sizes[0]:.0f} dp'den {sizes[-1]:.1f} dp'ye büyüdü, sonra ayrıldı", flush=True)
 
 
+def closer():
+    """Resmin karşısına götüren yol, resme dört metre kala biter. Yolun sonuna bir bekleme ve üç adım ekler."""
+    def number(n):
+        done = bytearray()
+        while n > 127:
+            done.append(n & 127 | 128)
+            n >>= 7
+        return bytes(done + bytes([n]))
+
+    def walk(after, x, z):
+        """[after] saniye sonra hızı saniyede (x, z) metre yapan olay, kayıttaki öbür olayların biçiminde."""
+        body = b"\x08" + number(int(after * 1e9)) + bytes.fromhex("9203120808 1a0e0a0c") + struct.pack("<3f", x, 0, z)
+        return struct.pack(">I", len(body)) + body
+
+    path = out.resolve() / "yaklas"
+    path.write_bytes(WALK.read_bytes() + walk(12, 0.56, 0.83) + walk(2.7, 0, 0))
+    return path
+
+
 def main():
     shell("svc power stayon true; wm dismiss-keyguard; settings put global hide_error_dialogs 1")
     shell("; ".join(f"setprop log.tag.{tag} DEBUG" for tag in PACK_LOGS))
@@ -277,10 +297,14 @@ def main():
     tap("^Kameraya izin ver$")
     tap("com.android.permissioncontroller:id/permission_allow_foreground_only_button")
     print("  boş oda:", find("^(Yüz ve eller kadraja girsin|Hazır, işaretleri bekliyor)$", 90)[0], flush=True)
-    walk = subprocess.run(["adb", "emu", "automation", "play", str(WALK)], capture_output=True, text=True)
+    walk = subprocess.run(["adb", "emu", "automation", "play", str(closer())], capture_output=True, text=True)
     if "OK" not in walk.stdout.split():
         fail(f"Sanal kamera yürütülemedi: {walk.stdout}{walk.stderr}")
-    print("  resmin önü:", find("^Hazır, işaretleri bekliyor$", 90)[0], flush=True)
+    began = time.time()
+    time.sleep(16)  # on beşinci saniyede resmin karşısında durur, yirmi beşten sonra yaklaşır
+    print("  resim uzakta:", find("biraz yaklaş$", 10)[0], flush=True)
+    time.sleep(max(0, began + 40 - time.time()))
+    print("  resmin önü:", find("^Hazır, işaretleri bekliyor$", 60)[0], flush=True)
     # Resimdeki kişinin eli havada ama duruyor: hiçbir işaret okunmamalı.
     time.sleep(15)
     print("  15 saniye sonra:", find("^Hazır, işaretleri bekliyor$", 10)[0], flush=True)

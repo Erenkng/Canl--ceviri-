@@ -47,7 +47,7 @@ Açık veri kümelerindeki gerçek kayıtlar uygulamanın kendi kodu ve modeller
 
 Sorulan ve başla reddedilen cümlelerin ne kadarını yakaladığı ölçülmedi, elde böyle kayıt yok. PopSign kayıtları saniyede yalnızca 5 kare içeriyor, telefon daha sık bakar. Bu kayıtlar el havadayken başlıyor; uygulama elin kalktığını da görmek istediği için başlarına kişinin kolu aşağıdayken birkaç kare yapay olarak eklendi. Eklenmeyince yazdığı işaret %56’dan %46’ya iniyor, doğruluğu değişmiyor.
 
-Duran kişi işaret yapmış sayılmaz. Elleri havada dört insan resmine yaklaşan, titreyen ve sonradan çevrilen bir kamera taklit edildi: 132 denemede 5 yanlış hareket görüldü. Öte yandan ASL modeli de aynı projenin kayıtlarıyla eğitildi, günlük kullanımda sonuç daha düşük olabilir.
+Duran kişi işaret yapmış sayılmaz. Elleri havada dört insan resmine yaklaşan, titreyen ve sonradan çevrilen bir kamera taklit edildi: 132 denemede 5 yanlış hareket görüldü. Yaklaşık üç metreden uzaktaki kişinin elleri seçilmediği için işaretleri okunmaz, uygulama yaklaşmanı söyler. Öte yandan ASL modeli de aynı projenin kayıtlarıyla eğitildi, günlük kullanımda sonuç daha düşük olabilir.
 
 ## Bilmen gerekenler
 

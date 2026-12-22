@@ -94,6 +94,12 @@ class SignViewModelTest {
         repeat(20) { camera.tryEmit(Result.success(SignFrame(signer.time + it * 50L, FloatArray(SignFrame.COUNT * 3) { Float.NaN }, 0.75f))) }
         advanceUntilIdle()
         assertEquals(Sight.Nobody, vm.state.value.sight)
+        signer.span = 0.07f
+        film { rest(1000) }
+        assertEquals("uzaktakine yaklaşılması söylenir", Sight.Far, vm.state.value.sight)
+        signer.span = 0.27f
+        film { rest(200) }
+        assertEquals(Sight.Ready, vm.state.value.sight)
         camera.tryEmit(Result.failure(IllegalStateException()))
         advanceUntilIdle()
         assertEquals(Sight.Broken, vm.state.value.sight)

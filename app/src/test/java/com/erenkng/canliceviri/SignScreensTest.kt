@@ -115,6 +115,8 @@ class SignScreensTest {
 
     @Test fun hazir() = sign("71-isaret-hazir", ready)
 
+    @Test fun uzakta() = sign("85-isaret-uzakta", ready.copy(sight = Sight.Far))
+
     @Test fun isaretEdiyor() = sign(
         "72-isaret-ediyor",
         ready.copy(sight = Sight.Signing, words = said("su" to "water", "nerede" to "where"), asking = true, past = listOf("Merhaba", "Anne hasta")),

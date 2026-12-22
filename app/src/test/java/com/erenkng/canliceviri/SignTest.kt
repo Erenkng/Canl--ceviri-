@@ -90,6 +90,17 @@ class SignTest {
     }
 
     @Test
+    fun `uzaktaki kisinin sicrayan elleri isaret sayilmaz, yaklasinca okunur`() {
+        for (fps in listOf(7, 24)) {
+            val far = FakeSigner(fps = fps, span = 0.07f).nobody(1000).rest(600)
+            repeat(6) { far.shoot(500, still).sign(Motions.thanks).rest(500) }
+            assertEquals("saniyede $fps kare", 0, cut(far).size)
+            far.span = 0.2f
+            assertEquals("yaklaşınca, saniyede $fps kare", 1, cut(far.rest(600).sign(Motions.thanks).rest(600)).size)
+        }
+    }
+
+    @Test
     fun `bir el arada oburunun yerinde gorununce hareket sayilmaz`() {
         val signer = FakeSigner().nobody(1000).shoot(6000, still)
         val doubled = signer.frames.mapIndexed { i, f ->

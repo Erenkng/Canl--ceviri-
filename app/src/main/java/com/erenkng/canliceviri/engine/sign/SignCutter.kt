@@ -18,7 +18,7 @@ import kotlin.math.hypot
 /**
  * Akan kareleri tek tek işaretlere böler. İşaret el kalkınca başlar; el inince ya da
  * yarım saniyeden biraz uzun süre yerinden kıpırdamayınca biter. Baştan beri havada duran el işaret
- * değildir. Uzunluk birimi omuz genişliğidir.
+ * değildir, uzaktaki kişinin eli de okunmaz. Uzunluk birimi omuz genişliğidir.
  * Süreler, saniyede 7 ile 30 kare arasında oynatılan gerçek işaret kayıtlarıyla ayarlandı.
  */
 class SignCutter {
@@ -101,6 +101,7 @@ class SignCutter {
      * telefon ona çevrilirken gövdesinin yeri şaşar, bir el öbürünün yerinde görünür. Bunlar hareket sayılmaz.
      */
     private fun moves(a: SignFrame, b: SignFrame): Boolean {
+        if (a.far || b.far) return false
         if (!a.sees(NOSE) || !b.sees(NOSE) || !a.sees(LEFT_SHOULDER) || !b.sees(LEFT_SHOULDER)) return false
         if (hypot(b.middle(SignFrame::x) - a.middle(SignFrame::x), b.middle(SignFrame::y) - a.middle(SignFrame::y)) > STEADY * b.span()) return false
         return Arm.entries.any { arm ->
@@ -194,7 +195,7 @@ class SignCutter {
 
     private inline fun SignFrame.middle(at: SignFrame.(Int) -> Float) = (at(LEFT_SHOULDER) + at(RIGHT_SHOULDER)) / 2
 
-    private fun SignFrame.handUp() = Arm.entries.any { isUp(it) }
+    private fun SignFrame.handUp() = !far && Arm.entries.any { isUp(it) }
 
     /** Dirsek görünmüyorsa görülen el işaret eden eldir. */
     private fun SignFrame.isUp(arm: Arm) =

@@ -29,8 +29,12 @@ open class SignFrame(val time: Long, val points: FloatArray, val ratio: Float, v
         return maxOf(shoulders, eyes, 0.02f)
     }
 
+    /** Kişi yaklaşık üç metreden uzakta: eli birkaç pikseldir, bulunan noktaları gelişigüzel sıçrar. */
+    val far get() = sees(LEFT_SHOULDER) && span() < FAR
+
     companion object {
         const val COUNT = 543
+        private const val FAR = 0.1f
         const val LEFT_HAND = 468
         const val BODY = 489
         const val RIGHT_HAND = 522
