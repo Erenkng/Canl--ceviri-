@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.Settings as SystemSettings
 import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -258,7 +259,13 @@ class MainActivity : ComponentActivity() {
                 openSettings = { panel = Panel.Settings },
                 openPhrases = { panel = Panel.Phrases },
                 speak = vm::speak,
-                copy = { text -> scope.launch { clipboard.setClipEntry(ClipData.newPlainText("", text).toClipEntry()) } },
+                copy = { text ->
+                    scope.launch {
+                        clipboard.setClipEntry(ClipData.newPlainText("", text).toClipEntry())
+                        // Android 13'ten sonra kopyalandığını telefonun kendisi gösterir.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(this@MainActivity, R.string.copied, Toast.LENGTH_SHORT).show()
+                    }
+                },
                 write = vm::write,
                 paste = {
                     scope.launch {

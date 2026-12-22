@@ -9,6 +9,7 @@
 - **Konuşarak cevap:** Söylediğin büyük yazıyla çıkar, karşındaki ekrandan okur.
 - Uygulama simgesine uzun basınca işaret dili doğrudan açılır.
 - Yazarken başka uygulamadan metin gelirse çevirisi artık klavyenin arkasında kalmaz.
+- Android 12 ve altında çeviriyi kopyalayınca “Kopyalandı” yazısı çıkar.
 
 ## 1.1.0
 
