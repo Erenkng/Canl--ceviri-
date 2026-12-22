@@ -46,11 +46,17 @@ class SignEye(private val context: Context) : ImageAnalysis.Analyzer {
             if (++count == 50) Log.i(TAG, "El ve yüz, kare başına ortalama ${spent / count} ms'de bulundu")
             _frames.tryEmit(Result.success(result.toFrame(last, image.width / image.height.toFloat())))
         } catch (e: RuntimeException) {
-            // Model bu telefonda çalışmıyorsa her karede yeniden denemenin anlamı yok.
-            Log.e(TAG, "Noktalar bulunamadı", e)
-            broken = true
-            _frames.tryEmit(Result.failure(e))
+            fail(e)
+        } catch (e: LinkageError) {
+            fail(e)
         }
+    }
+
+    /** Model ya da kitaplığı bu telefonda çalışmıyorsa her karede yeniden denemenin anlamı yok. */
+    private fun fail(e: Throwable) {
+        Log.e(TAG, "Noktalar bulunamadı", e)
+        broken = true
+        _frames.tryEmit(Result.failure(e))
     }
 
     /** Moddan çıkınca modelin belleği geri verilir; kamera yeniden açılırsa model de açılır. */
