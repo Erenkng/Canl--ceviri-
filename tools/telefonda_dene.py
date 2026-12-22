@@ -97,6 +97,8 @@ def record(name, seconds=12):
         recorder = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/kayit.mp4"])
         time.sleep(1.5)
         started = shell(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
+        time.sleep(3)  # açılış bitsin
+        longest = slowest(shell(f"dumpsys gfxinfo {APP} framestats"))
         try:
             recorder.wait(seconds + 30)
             break
@@ -108,6 +110,20 @@ def record(name, seconds=12):
         fail("Sanal telefon ekranı kaydedemiyor")
     subprocess.run(["adb", "pull", "/sdcard/kayit.mp4", str(out / f"{name}.mp4")], check=True, capture_output=True)
     print(f"\n{name}:", *re.findall(r"TotalTime: \d+", started), flush=True)
+    print("  en uzun kareler:", longest, flush=True)
+
+
+def slowest(stats):
+    """Açılışın en uzun üç karesi. Takılma uygulamanın işinden mi, sanal ekran kartının yavaşlığından mı, buradan anlaşılır."""
+    steps = ("IntendedVsync", "HandleInputStart", "SyncQueued", "FrameCompleted")
+    frames = []
+    for part in stats.split("---PROFILEDATA---")[1::2]:
+        names, *rows = [line.rstrip(",").split(",") for line in part.strip().splitlines()]
+        for row in rows:
+            at = dict(zip(names, map(int, row)))
+            if at["Flags"] == 0:  # öbürleri pencerenin ilk kareleri
+                frames.append([(at[b] - at[a]) / 1e6 for a, b in zip(steps, steps[1:])])
+    return "; ".join("{:.0f} ms bekledi, {:.0f} ms uygulama, {:.0f} ms çizim".format(*frame) for frame in sorted(frames, key=sum)[:-4:-1])
 
 
 def colors(style):
@@ -128,8 +144,9 @@ def measure(video, style, unit):
         if frames and ms > frames[0][0] + 5000:
             return frames  # açılış çoktan bitti
         image = image[:, :, ::-1].astype(int)
-        if np.abs(np.median(image[::8, ::8].reshape(-1, 3), axis=0) - ground).max() > 12:
-            continue  # başka bir ekran
+        elsewhere = np.abs(np.median(image[::8, ::8].reshape(-1, 3), axis=0) - ground).max() > 12
+        if elsewhere and not frames:
+            continue  # açılış daha başlamadı
         height, width = image.shape[:2]
         top = (height - width) // 2
         middle = image[top:top + width]  # saat ve pil dışarıda kalsın
@@ -137,7 +154,7 @@ def measure(video, style, unit):
             continue  # pencere daha büyüyor, iki yanında ana ekran görünüyor
         first, second = (np.abs(middle - color).sum(axis=2) < 60 for color in (other, mine))
         picture = draw(first, second)
-        if not first.any() or not second.any():
+        if elsewhere or not first.any() or not second.any():
             frames.append((ms, 0, 0, 0, picture))
             continue
         y, x = np.nonzero(first | second)
@@ -174,34 +191,34 @@ def inspect(frames):
     # İki yarı ayrılmaya başlayınca kapladığı kutu kare olmaktan çıkar.
     square = [not wide or 0.96 < tall / wide < 1.04 for _, wide, tall, *_ in frames]
     apart = next((i for i in range(start, len(frames)) if not square[i]), None)
-    missed = apart is None and not frames[-1][1]
-    if missed:  # sanal telefon tam o an donmuş: logo tam boydayken gitmiş ve bir daha gelmemiş
-        apart = max(i for i, (_, wide, *_) in enumerate(frames) if wide) + 1
-    for ms, wide, tall, away, _ in frames[start:apart and apart + 8]:
+    gone = max(i for i, (_, wide, *_) in enumerate(frames) if wide) + 1  # logonun son görüldüğü kareden sonrası
+    end = gone if apart is None else apart
+    for ms, wide, tall, away, _ in frames[start:end + 8]:
         print(f"  {ms - frames[start][0]:6.0f} ms  {wide:6.1f} x {tall:6.1f} dp  kayma {away:4.1f}")
-    if apart is None:
-        wrong("logo ekranın köşelerine ayrılmadı", start)
-    sizes = [wide for _, wide, *_ in frames[start:apart]]
+    if end == len(frames):
+        wrong("logo ekranın köşelerine ayrılmadı", end - 1)
+    sizes = [wide for _, wide, *_ in frames[start:end]]
     if not sizes:
         raise Missed("ilk karede logo çoktan ayrılmış")
     if 0 in sizes:
         wrong("logo bir an kayboldu", start + sizes.index(0))
-    hole = 0 if missed else frames[apart][0] - frames[apart - 1][0]
-    if max(sizes) < 0.96 * FULL and hole > 120:
+    hole = frames[end][0] - frames[end - 1][0]
+    if hole > 120 and (apart is None or max(sizes) < 0.96 * FULL):
         raise Missed(f"logo {max(sizes):.0f} dp iken kayıt {hole:.0f} ms donmuş, sonraki karede ayrılmış")
+    if apart is None:
+        wrong("logo köşelere ayrılmadan kayboldu", end)
     if not 0.96 * FULL < max(sizes) < 1.05 * FULL:
         wrong(f"logo {max(sizes):.1f} dp oldu, {FULL:.1f} dp olmalıydı", start + sizes.index(max(sizes)))
     for i, (a, b) in enumerate(zip(sizes, sizes[1:]), start + 1):
         if b < a - 1.5:
             wrong("logo büyürken bir an küçüldü", i)
-    for i in range(start, apart):
+    for i in range(start, end):
         if frames[i][3] > 1.5:
             wrong("logo ortadan kaydı", i)
-    for i in range(apart, len(frames)):
+    for i in range(end, len(frames)):
         if square[i] and 0 < frames[i][1] < 1.1 * FULL:
             wrong("logo ayrıldıktan sonra yeniden toplandı", i)
-    print(f"  tamam: {len(sizes)} karede {sizes[0]:.0f} dp'den {sizes[-1]:.1f} dp'ye büyüdü, sonra ayrıldı"
-          + (" (ayrılma anında kayıt donmuş)" if missed else ""), flush=True)
+    print(f"  tamam: {len(sizes)} karede {sizes[0]:.0f} dp'den {sizes[-1]:.1f} dp'ye büyüdü, sonra ayrıldı", flush=True)
 
 
 def main():
