@@ -275,7 +275,8 @@ class ConversationViewModel(
                 spotter.spot(text)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(TAG, "Dil tanınamadı", e)
                 emptyMap()
             }
             _state.update { s ->
@@ -492,7 +493,8 @@ class ConversationViewModel(
             translator.downloaded()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "İnen paketler okunamadı", e)
             return
         }
         _state.update { s ->

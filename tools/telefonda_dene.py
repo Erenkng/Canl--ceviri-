@@ -24,7 +24,8 @@ PACK_LOGS = ("TranslateDLManager", "TranslateModelLoader", "RemoteModelFileManag
 
 
 def fail(why):
-    print("\nTelefonun günlüğünden:", shell(f"logcat -d -v time -s CanliCeviri DownloadManager AndroidRuntime {' '.join(PACK_LOGS)}"), sep="\n")
+    # Klavyenin kendi indirmeleri de aynı adla yazılıyor, onProgress satırları onların.
+    print("\nTelefonun günlüğünden:", shell(f"logcat -d -v time -s CanliCeviri DownloadManager AndroidRuntime:E {' '.join(PACK_LOGS)} | grep -v onProgress"), sep="\n")
     sys.exit(f"::error::{why}")
 
 
@@ -174,7 +175,7 @@ def main():
     tap("com.android.permissioncontroller:id/permission_allow_foreground_only_button")
     find("^Her şey hazır$")
     tap("^Başla$")
-    find(HOME)
+    find(HOME, 120)
 
     # Sonraki açılışlar seçilen renkte gelir, tanıtım bir daha çıkmaz.
     launch("2-kil-acik", "Acilis.Kil.Acik")
@@ -182,6 +183,12 @@ def main():
     shell("cmd uimode night yes")
     launch("3-kil-koyu", "Acilis.Kil.Koyu")
     find(HOME)
+
+    print("\nYazılan metin", flush=True)
+    tap("^Yaz, yapıştır ya da söyle$")
+    shell("input text Merhaba")
+    print("  çevirisi:", find("^(Hello|Hi)", 60)[0], flush=True)
+    shell("input keyevent BACK")
 
     print("\nBaşka uygulamadan gelen Almanca metin", flush=True)
     shell(f"am start -W -a android.intent.action.SEND -t text/plain -n {APP}/.MainActivity "

@@ -2,6 +2,7 @@
 
 ## 1.1.0
 
+- **Dil paketleri iniyor:** 1.0.0'da paketler inmediği için çeviri yapılamıyordu, düzeldi.
 - **Hareketli açılış:** Logo büyür, iki yarısı ayrılır ve ekranın iki paneline dönüşür. Android 12 ve üstünde açılış ekranı da seçtiğin renkte gelir.
 - **Tanıtım:** İlk açılışta dilleri, rengi ve mikrofon iznini dört kısa adımda ayarlarsın. Atlayabilir, ayarlardan yeniden izleyebilirsin.
 - **Önce Çevir:** Uygulama artık yazı çevirisiyle açılır. Karşılıklı ve Dinle çubukta hemen yanında durur.
