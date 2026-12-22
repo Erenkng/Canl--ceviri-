@@ -37,7 +37,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
         debug { applicationIdSuffix = ".deneme" }
@@ -49,6 +49,7 @@ android {
 
     testOptions.unitTests {
         isIncludeAndroidResources = true
+        isReturnDefaultValues = true
         all {
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
@@ -72,8 +73,10 @@ dependencies {
     implementation(libs.window)
     implementation(libs.datastore)
     implementation(libs.core)
+    implementation(libs.splashscreen)
     implementation(libs.coroutines.play)
     implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

@@ -2,12 +2,12 @@
 
 # Canlı Çeviri
 
-Karşılıklı konuşmayı, dinlediğini ve yazdığını çeviren Android uygulaması. Çeviri telefonda yapılır.
+Yazdığını, karşılıklı konuşmayı ve dinlediğini çeviren Android uygulaması. Çeviri telefonda yapılır.
 
 <p>
+  <img src="docs/ekranlar/cevir.webp" width="24%" alt="Dili tanınmış Almanca bir mesajın çevirisi">
   <img src="docs/ekranlar/karsilikli.webp" width="24%" alt="Karşılıklı konuşma ekranı, üst yarı karşıdakine dönük">
   <img src="docs/ekranlar/konusurken.webp" width="24%" alt="Koyu temada konuşurken yanan kenar ışığı">
-  <img src="docs/ekranlar/cevir.webp" width="24%" alt="Metin çevirme ekranı">
 </p>
 <img src="docs/ekranlar/katlanir.webp" width="73%" alt="Katlanır telefonda yan yana iki sayfa">
 
@@ -15,7 +15,7 @@ Karşılıklı konuşmayı, dinlediğini ve yazdığını çeviren Android uygul
 
 [Sürümler](../../releases) sayfasından en yeni APK'yı indirip aç. Android 10 veya üstü gerekir.
 
-İngilizce dışındaki her dil için uygulama bir kere yaklaşık 30 MB'lık paket indirir. Sonrasında çeviri internetsiz çalışır.
+İngilizce dışındaki her dil için uygulama bir kere yaklaşık 30 MB'lık paket indirir. Sonrasında çeviri internetsiz çalışır. Yapıştırdığın metnin dili de telefonda tanınır.
 
 ## Bilmen gerekenler
 
@@ -33,11 +33,13 @@ JDK 21 ve Android SDK 37.2 gerekir.
 ./gradlew assembleDebug       # denemelik APK
 ```
 
+Her çekme isteğinde GitHub, derlenen APK'yı sanal bir telefona da kurar. `tools/telefonda_dene.py` orada açılışı kare kare ölçer, tanıtımı gezer ve gerçek bir çeviri yapar. Ekran kayıtları iş akışının çıktılarında durur.
+
 ### Yeni sürüm yayınlamak
 
 1. `gradle.properties` içindeki `surum` satırını yükselt.
 2. `CHANGELOG.md` dosyasına aynı numarayla bir başlık ekle.
-3. Varsayılan dala gönder. GitHub testleri çalıştırır, APK'yı derler ve sürümü yayınlar.
+3. Değişikliği çekme isteğiyle `main` dalına birleştir. GitHub testleri çalıştırır, APK'yı derler ve sürümü yayınlar.
 
 ### İmza anahtarı
 

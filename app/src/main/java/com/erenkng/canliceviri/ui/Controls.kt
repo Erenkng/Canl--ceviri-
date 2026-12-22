@@ -206,11 +206,12 @@ fun QuietButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     color: Color = LocalPalette.current.ground,
+    ink: Color = LocalPalette.current.ink,
     turn: Float = 0f,
 ) {
     val p = LocalPalette.current
     Pressable(
         onClick, color, SmoothCorners(Corners.InPanel),
         modifier.height(60.dp).semantics { contentDescription = label }, enabled,
-    ) { Glyph(icon, null, if (enabled) p.ink else p.muted.copy(alpha = 0.6f), Modifier.rotate(turn)) }
+    ) { Glyph(icon, null, if (enabled) ink else p.muted.copy(alpha = 0.6f), Modifier.rotate(turn)) }
 }

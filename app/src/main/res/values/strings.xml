@@ -14,6 +14,7 @@
     <string name="write_show">Büyüt ve göster</string>
     <string name="write_paste">Yapıştır</string>
     <string name="write_dictate">Söyleyerek yaz</string>
+    <string name="write_spotted">Algılandı</string>
     <string name="write_clear">Yazıyı sil</string>
     <string name="translation_hint">Çeviri burada görünecek.</string>
     <string name="speak">Sesli oku</string>
@@ -25,7 +26,7 @@
     <string name="cover_show">Arka ekranda göster</string>
     <string name="cover_hide">Arka ekranı kapat</string>
 
-    <string name="pack_download">%1$s paketini indir, yaklaşık 30 MB</string>
+    <string name="pack_download">%1$s paketini indir, yaklaşık 30\u00A0MB</string>
     <string name="pack_downloading">%1$s paketi iniyor</string>
     <string name="pack_progress">İniyor</string>
     <string name="pack_ready">Telefonda</string>
@@ -40,15 +41,22 @@
     <string name="swap">Dilleri değiştir</string>
     <string name="choose_mine">Senin dilin</string>
     <string name="choose_theirs">Karşındakinin dili</string>
-    <string name="material">Malzeme</string>
+    <string name="choose_from">Hangi dilden</string>
+    <string name="choose_to">Hangi dile</string>
+    <string name="material">Renk</string>
     <string name="theme">Tema</string>
     <string name="theme_system">Telefona uy</string>
     <string name="theme_light">Açık</string>
     <string name="theme_dark">Koyu</string>
     <string name="auto_speak">Çeviriyi sesli oku</string>
-    <string name="auto_speak_info">Karşılıklı konuşurken her çeviri kendiliğinden okunur.</string>
+    <string name="auto_speak_info">Karşılıklı konuşurken ve hazır cümle gösterirken çeviri kendiliğinden okunur.</string>
     <string name="rotate_other">Üst yarıyı karşıya çevir</string>
     <string name="rotate_other_info">Telefon masadayken karşındaki düz okur.</string>
+    <string name="phrases">Hazır cümleler</string>
+    <string name="phrases_info">Dokununca karşındakinin dilinde açılır.</string>
+    <string name="phrase_hint">Fıstığa alerjim var…</string>
+    <string name="phrase_add">Cümleyi ekle</string>
+
     <string name="history">Geçmiş</string>
     <string name="history_info">Konuşmalar yalnızca bu telefonda durur.</string>
     <string name="history_empty">Henüz konuşma yok. Çevirdiklerin burada birikir.</string>
@@ -60,6 +68,30 @@
     <string name="clear_screen">Ekrandaki konuşmayı temizle</string>
     <string name="today">Bugün</string>
     <string name="yesterday">Dün</string>
+
+    <string name="welcome_hello">Yaz, yapıştır ya da söyle, çevirisi hemen gelsin. Biriyle konuşurken telefonu aranıza koy, o da kendi dilinde okusun.</string>
+    <string name="welcome_hello_next">Başlayalım</string>
+    <string name="welcome_languages">Hangi dilleri kullanacaksın?</string>
+    <string name="welcome_languages_one">%1$s paketi bir kez iner, yaklaşık 30\u00A0MB. Sonra çeviri internetsiz çalışır.</string>
+    <string name="welcome_languages_two">%1$s ve %2$s paketleri bir kez iner, yaklaşık 60\u00A0MB. Sonra çeviri internetsiz çalışır.</string>
+    <string name="welcome_languages_coming">Paket arkada iniyor, beklemene gerek yok.</string>
+    <string name="welcome_languages_ready">Dil paketleri telefonda. Çeviri internetsiz çalışır.</string>
+    <string name="welcome_download">Şimdi indir</string>
+    <string name="welcome_later">Sonra</string>
+    <string name="welcome_look">Bir renk seç</string>
+    <string name="welcome_look_info">Kenardaki ışık konuşanın tarafında yanar. Rengi ayarlardan yine değiştirebilirsin.</string>
+    <string name="welcome_next">Devam et</string>
+    <string name="welcome_mic">Sıra mikrofonda</string>
+    <string name="welcome_mic_info">Yalnızca mikrofona dokunduğunda dinler. Sesini yazıya telefonunun ses tanıma hizmeti döker, bunun için internet gerekebilir.</string>
+    <string name="welcome_mic_allow">Mikrofona izin ver</string>
+    <string name="welcome_mic_denied">İzin vermeden de yazarak çevirebilirsin. Konuşmak istersen izni ayarlardan aç.</string>
+    <string name="welcome_ready">Her şey hazır</string>
+    <string name="welcome_ready_info">Mikrofona dokun ve konuş. Yalnızca o sırada dinler.</string>
+    <string name="welcome_start">Başla</string>
+    <string name="welcome_skip">Atla</string>
+    <string name="welcome_back">Geri</string>
+    <string name="welcome_step">Adım %1$d, toplam %2$d</string>
+    <string name="welcome_again">Tanıtımı yeniden izle</string>
 
     <string name="notice_mic_denied">Konuşmayı duymak için mikrofon izni gerekiyor.</string>
     <string name="notice_open_settings">İzni aç</string>

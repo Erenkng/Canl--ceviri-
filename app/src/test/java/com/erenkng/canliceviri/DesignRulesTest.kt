@@ -1,17 +1,28 @@
 package com.erenkng.canliceviri
 
+import android.app.Application
+import android.content.Context
+import android.util.TypedValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.erenkng.canliceviri.data.ThemeChoice
 import com.erenkng.canliceviri.ui.stage.EdgeLight
 import com.erenkng.canliceviri.ui.stage.LightState
 import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.Material
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class DesignRulesTest {
     private fun contrast(a: Color, b: Color): Float {
         val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
@@ -27,7 +38,7 @@ class DesignRulesTest {
     }
 
     @Test
-    fun `butun malzemelerde yazi okunur`() {
+    fun `butun renklerde yazi okunur`() {
         for (m in Material.entries) for (p in listOf(m.light, m.dark)) {
             val name = "${m.title} ${if (p.dark) "koyu" else "açık"}"
             for (back in listOf(p.ground, p.panel, p.other)) {
@@ -37,6 +48,29 @@ class DesignRulesTest {
             assertTrue("$name düğme", contrast(p.onAction, p.action) >= 4.5f)
         }
     }
+
+    /** Telefonun çizdiği açılış ekranı ile uygulamanın ilk karesi arasında renk atlamasın. */
+    private fun launchMatches(systemDark: Boolean) {
+        for (m in Material.entries) for (choice in ThemeChoice.entries) {
+            val theme = ApplicationProvider.getApplicationContext<Context>().resources.newTheme()
+            theme.applyStyle(m.launch(choice), true)
+            fun color(attr: Int) = TypedValue().also { assertTrue(theme.resolveAttribute(attr, it, true)) }.data
+            val p = m.palette(if (choice == ThemeChoice.System) systemDark else choice == ThemeChoice.Dark)
+            val name = "${m.title} $choice"
+            assertEquals(name, p.ground.toArgb(), color(R.attr.zemin))
+            assertEquals(name, p.ground.toArgb(), color(androidx.core.splashscreen.R.attr.windowSplashScreenBackground))
+            assertEquals(name, p.ink.toArgb(), color(R.attr.karsi))
+            assertEquals(name, p.action.toArgb(), color(R.attr.sen))
+            assertEquals(name, if (p.dark) 0 else -1, color(android.R.attr.windowLightStatusBar))
+        }
+    }
+
+    @Test
+    fun `acilis ekrani secilen renkte`() = launchMatches(systemDark = false)
+
+    @Test
+    @Config(qualifiers = "night")
+    fun `koyu telefonda acilis ekrani koyu`() = launchMatches(systemDark = true)
 
     @Test
     fun `isik kenarda toplanir ve orta temiz kalir`() {

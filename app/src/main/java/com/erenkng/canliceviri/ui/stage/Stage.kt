@@ -11,21 +11,26 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -36,6 +41,7 @@ import com.erenkng.canliceviri.Mode
 import com.erenkng.canliceviri.Side
 import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.SmoothCorners
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Ekranın yapabildikleri; testte ve önizlemede boş bırakılabilir. */
@@ -43,8 +49,11 @@ class StageActions(
     val talk: (Side) -> Unit = {},
     val download: (Language) -> Unit = {},
     val pickLanguage: (Side) -> Unit = {},
+    /** Çevir bölümünün kaynak (true) ya da hedef dili. */
+    val pickWriteLanguage: (Boolean) -> Unit = {},
     val setMode: (Mode) -> Unit = {},
     val openSettings: () -> Unit = {},
+    val openPhrases: () -> Unit = {},
     val speak: (String, Language) -> Unit = { _, _ -> },
     val copy: (String) -> Unit = {},
     val write: (String) -> Unit = {},
@@ -75,64 +84,105 @@ fun Stage(
     rotateOther: Boolean,
     cover: CoverState,
     modifier: Modifier = Modifier,
+    intro: Intro = Intro.Done,
+    reveal: () -> Float = { 1f },
+) = Halves(
+    state.mode, insets, fold, multiWindow, state.listening?.lightSide(state.mode), level, modifier, intro, reveal,
+    cover = { opening -> CoverScreen(state, Modifier.fillMaxSize(), opening, intro) },
+    bar = { ModeBar(state.mode, actions, cover) },
+    notice = { NoticeBar(state.notice, actions, it) },
+    theirs = { layout ->
+        Swap(state.mode) { mode ->
+            when (mode) {
+                Mode.Face -> Turned(rotateOther && layout == StageLayout.Stacked) { FacePanel(Side.Theirs, state, level, actions) }
+                // Telefonda dinlerken tek panel kalır; kapanan panele yeni bir şey yazma.
+                Mode.Listen -> if (layout != StageLayout.Stacked) ListenSource(state, level, actions)
+                Mode.Write -> WriteResult(state, actions)
+            }
+        }
+    },
+) { layout, alone ->
+    Swap(state.mode) { mode ->
+        when (mode) {
+            Mode.Face -> FacePanel(Side.Mine, state, level, actions, both = layout == StageLayout.Compact)
+            Mode.Listen -> ListenPanel(state, level, actions, talk = alone)
+            Mode.Write -> WritePanel(state, level, actions, compact = layout == StageLayout.Compact)
+        }
+    }
+}
+
+/**
+ * Ekranın iskeleti: zemin, kenar ışığı, iki panel ve aralarındaki çubuk. Uygulama da ilk açılıştaki
+ * tanıtım da bunun içini doldurur; biri bitince öbürü, paneller kıpırdamadan başlar.
+ *
+ * @param reveal panellerin içindekilerin görünürlüğü; zemin ve ışık bundan etkilenmez
+ * @param burst ışığın bütün kenarlardaki parlaması, 0 ile 1 arası
+ * @param mine ikinci değer, tek panel göründüğünü söyler
+ */
+@Composable
+internal fun Halves(
+    mode: Mode,
+    insets: Insets,
+    fold: Fold?,
+    multiWindow: Boolean,
+    speaking: Side?,
+    voice: () -> Float,
+    modifier: Modifier,
+    intro: Intro,
+    reveal: () -> Float,
+    burst: () -> Float = { 0f },
+    cover: @Composable (opening: () -> Float) -> Unit,
+    bar: @Composable () -> Unit,
+    notice: @Composable (Modifier) -> Unit,
+    theirs: @Composable (StageLayout) -> Unit,
+    mine: @Composable (StageLayout, Boolean) -> Unit,
 ) = BoxWithConstraints(modifier.fillMaxSize()) {
     val width = maxWidth.value
     val height = maxHeight.value
+    val screen = Size(width, height)
     val layout = stageLayout(width, height, fold, multiWindow)
-
     val opening = rememberOpening(layout)
+    val shown = { opening() * intro.content * reveal() }
 
     if (layout == StageLayout.Cover) {
-        CoverScreen(state, Modifier.fillMaxSize(), opening)
+        cover(opening)
         return@BoxWithConstraints
     }
 
-    val transition = updateTransition(state.mode, label = "mod")
+    val transition = updateTransition(mode, label = "mod")
     @Composable
     fun rect(name: String, pick: (StageRects) -> Rect) = transition.animateRect(
         // Yalnız mod değişince kay; klavye ve ekran dönüşü zaten kendi hareketiyle gelir.
         transitionSpec = { if (initialState == targetState) snap() else spring(0.86f, 320f) },
         label = name,
-    ) { mode -> pick(stageRects(layout, mode, width, height, insets, fold)) }
+    ) { pick(stageRects(layout, it, width, height, insets, fold)) }
 
-    val target = stageRects(layout, state.mode, width, height, insets, fold)
+    val target = stageRects(layout, mode, width, height, insets, fold)
     val settledMine by rect("benim yarım") { it.mine }
     val settledTheirs by rect("karşı yarı") { it.theirs }
-    val bar by rect("çubuk") { it.bar }
+    val barAt by rect("çubuk") { it.bar }
     val hinge = fold?.bounds?.center ?: Offset(width / 2, height / 2)
-    val mine = { unfold(settledMine, hinge, layout, opening()) }
-    val theirs = { unfold(settledTheirs, hinge, layout, opening()) }
-    val turned = layout == StageLayout.Stacked && state.mode == Mode.Face && rotateOther
-    val angle by animateFloatAsState(if (turned) 180f else 0f, spring(0.9f, 260f), label = "dönüş")
     val wide = layout == StageLayout.Wide
+    val alone = !target.theirsVisible
+    val mineAt = { intro.grow(unfold(settledMine, hinge, layout, opening()), wide || alone, !wide || alone, screen) }
+    val theirsAt = { intro.grow(unfold(settledTheirs, hinge, layout, opening()), !wide, wide, screen) }
 
-    Backdrop(mine, theirs, state.listening?.lightSide(state.mode), level, wide, Modifier.fillMaxSize(), opening)
+    Backdrop(mineAt, theirsAt, speaking, voice, wide, Modifier.fillMaxSize(), { max(flash(opening()), burst()) }, intro)
 
-    if (target.theirsVisible || transition.isRunning) {
-        Panel(theirs, { settledTheirs }, Modifier.graphicsLayer { rotationZ = angle; alpha = opening() }) {
-            Swap(state.mode) { mode ->
-                when (mode) {
-                    Mode.Face -> FacePanel(Side.Theirs, state, level, actions)
-                    Mode.Listen -> ListenSource(state, level, actions)
-                    Mode.Write -> WriteResult(state, actions)
-                }
-            }
-        }
+    if (layout != StageLayout.Compact) {
+        Panel(theirsAt, { settledTheirs }, Modifier.graphicsLayer { alpha = shown() }) { theirs(layout) }
     }
-    Panel(mine, { settledMine }, Modifier.graphicsLayer { alpha = opening() }) {
-        Swap(state.mode) { mode ->
-            when (mode) {
-                Mode.Face -> FacePanel(Side.Mine, state, level, actions, both = layout == StageLayout.Compact)
-                Mode.Listen -> ListenPanel(state, level, actions, talk = !target.theirsVisible)
-                Mode.Write -> WritePanel(state, level, actions, compact = layout == StageLayout.Compact)
-            }
-        }
-    }
+    Panel(mineAt, { settledMine }, Modifier.graphicsLayer { alpha = shown() }) { mine(layout, alone) }
     if (target.barVisible) {
-        Box(Modifier.place { bar }.graphicsLayer { alpha = opening(); translationY = (1f - opening()) * 24.dp.toPx() }) { ModeBar(state.mode, actions, cover) }
+        Box(Modifier.place { barAt }.graphicsLayer { alpha = shown(); translationY = (1f - opening()) * 24.dp.toPx() }) { bar() }
     }
-    val noticeAt = if (target.barVisible) bar else Rect(target.mine.left, insets.top + GAP, target.mine.right, insets.top + GAP + BAR_HEIGHT)
-    NoticeBar(state.notice, actions, Modifier.place { noticeAt })
+    val noticeAt = if (target.barVisible) barAt else Rect(target.mine.left, insets.top + GAP, target.mine.right, insets.top + GAP + BAR_HEIGHT)
+    notice(Modifier.place { noticeAt })
+
+    // Simgeye çift dokunan, daha görünmeyen bir düğmeye basmış olmasın.
+    val visible by rememberUpdatedState(shown)
+    val hidden by remember { derivedStateOf { visible() < 0.5f } }
+    if (hidden) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
 }
 
 /**
@@ -168,9 +218,19 @@ private fun Side.lightSide(mode: Mode) = if (mode == Mode.Listen) Side.Mine else
 private fun Swap(mode: Mode, content: @Composable (Mode) -> Unit) = AnimatedContent(
     mode,
     Modifier.fillMaxSize(),
-    transitionSpec = { fadeIn(tween(220, 120)) togetherWith fadeOut(tween(110)) },
+    transitionSpec = {
+        val swap = (fadeIn(tween(240, 90)) + scaleIn(tween(360, 90, FastOutSlowInEasing), 0.95f)) togetherWith fadeOut(tween(90))
+        swap using null // boyu panel canlandırıyor
+    },
     label = "içerik",
 ) { content(it) }
+
+/** Üst yarı masada karşıdakine dönük durur. Bölüm değişince dönmüş gelir, yalnız ayarı değişince döner. */
+@Composable
+private fun Turned(on: Boolean, content: @Composable () -> Unit) {
+    val angle by animateFloatAsState(if (on) 180f else 0f, spring(0.9f, 260f), label = "dönüş")
+    Box(Modifier.graphicsLayer { rotationZ = angle }) { content() }
+}
 
 @Composable
 private fun Panel(rect: () -> Rect, settled: () -> Rect, modifier: Modifier = Modifier, content: @Composable () -> Unit) =

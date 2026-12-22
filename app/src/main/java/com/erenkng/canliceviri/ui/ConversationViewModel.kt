@@ -1,41 +1,54 @@
 package com.erenkng.canliceviri.ui
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.erenkng.canliceviri.Conversation
+import com.erenkng.canliceviri.Direction
 import com.erenkng.canliceviri.Language
 import com.erenkng.canliceviri.Live
 import com.erenkng.canliceviri.Mode
 import com.erenkng.canliceviri.Notice
 import com.erenkng.canliceviri.Pack
+import com.erenkng.canliceviri.Phrase
 import com.erenkng.canliceviri.Side
 import com.erenkng.canliceviri.Turn
 import com.erenkng.canliceviri.data.HistoryStore
+import com.erenkng.canliceviri.data.PhraseStore
 import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.data.SettingsStore
+import com.erenkng.canliceviri.engine.LanguageSpotter
 import com.erenkng.canliceviri.engine.SpeechEngine
 import com.erenkng.canliceviri.engine.SpeechEvent
 import com.erenkng.canliceviri.engine.SpeechFailure
 import com.erenkng.canliceviri.engine.Translator
 import com.erenkng.canliceviri.engine.Voice
+import com.erenkng.canliceviri.engine.confident
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val TAG = "CanliCeviri"
+
 class ConversationViewModel(
     private val translator: Translator,
+    private val spotter: LanguageSpotter,
     private val speech: SpeechEngine,
     private val voice: Voice,
     private val history: HistoryStore,
+    private val phraseStore: PhraseStore,
     private val store: SettingsStore,
     private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
@@ -49,19 +62,37 @@ class ConversationViewModel(
     /** İlk okuma bitene kadar null; açılışta yanlış tema görünmesin diye. */
     val settings: StateFlow<Settings?> = store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val _visiting = MutableStateFlow(false)
+
+    /** Başka uygulamadan metinle gelindi; çeviriyi bekleyen kişinin önüne tanıtım çıkmaz. */
+    val visiting: StateFlow<Boolean> = _visiting
+
     private val _past = MutableStateFlow<List<Turn>>(emptyList())
     val past: StateFlow<List<Turn>> = _past
+
+    private val _phrases = MutableStateFlow<List<Phrase>>(emptyList())
+    val phrases: StateFlow<List<Phrase>> = _phrases
 
     private data class Heard(val text: String, val from: Language, val to: Language)
 
     private val heard = MutableStateFlow<Heard?>(null)
-    private val draft = MutableStateFlow<Heard?>(null)
+
+    /** Aynı istek yinelenebilir: paket inince aynı yazı bir daha çevrilir. */
+    private val draft = MutableSharedFlow<Heard>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var listenJob: Job? = null
+    private var spotJob: Job? = null
+    private var phraseJob: Job? = null
+
+    /** Aynı yazı art arda gösterilince geçmişe bir kez girsin diye. */
+    private var kept: Turn? = null
     private var unsavedId = -1L
 
     init {
         viewModelScope.launch {
-            store.settings.collect { s -> _state.update { it.copy(mine = s.mine, theirs = s.theirs) } }
+            store.settings.collect { s ->
+                _state.update { it.copy(mine = s.mine, theirs = s.theirs) }
+                translateDraft()
+            }
         }
         viewModelScope.launch { refreshPacks() }
         viewModelScope.launch {
@@ -75,7 +106,7 @@ class ConversationViewModel(
         }
         viewModelScope.launch {
             draft.collectLatest { d ->
-                if (d == null || d.text.isBlank()) {
+                if (d.text.isBlank()) {
                     _state.update { it.copy(draftTranslation = "") }
                     return@collectLatest
                 }
@@ -105,7 +136,7 @@ class ConversationViewModel(
         val to = s.language(side.other)
         val continuous = s.mode == Mode.Listen
         if (s.mode == Mode.Write) {
-            dictate(side, from)
+            dictate(side, s.writeFrom)
             return
         }
         _state.update { it.copy(listening = side, live = Live(side), notice = null) }
@@ -128,8 +159,8 @@ class ConversationViewModel(
             speech.listen(language).collect { event ->
                 when (event) {
                     is SpeechEvent.Level -> _level.value = event.value
-                    is SpeechEvent.Partial -> write(before + event.text)
-                    is SpeechEvent.Final -> write(before + event.text)
+                    is SpeechEvent.Partial -> setDraft(before + event.text)
+                    is SpeechEvent.Final -> setDraft(before + event.text)
                     is SpeechEvent.Failed -> if (_state.value.draft.trimEnd() == before.trimEnd()) notify(notice(event.reason, language))
                 }
             }
@@ -203,6 +234,7 @@ class ConversationViewModel(
             return
         }
         val turn = history.add(Turn(unsavedId--, now(), side, from, to, source, translated))
+        kept = null
         _state.update { it.copy(turns = it.turns + turn, live = if (it.live?.speaker == side) Live(side) else it.live) }
         if (speak) speak(translated, to)
     }
@@ -217,19 +249,72 @@ class ConversationViewModel(
     // Yazarak çeviri
 
     fun write(text: String) {
-        _state.update { it.copy(draft = text) }
+        // Klavyenin kendi yapıştırması da buradan gelir: bir anda birden çok söz eklendiyse dilini tanı.
+        val added = text.length - _state.value.draft.length
+        if (added >= 12 && text.trim().any(Char::isWhitespace)) paste(text) else setDraft(text)
+    }
+
+    private fun setDraft(text: String) {
+        _state.update { s ->
+            // Tanınan dil o metin içindi; yazı silinince kendi dillerine dön.
+            if (text.isEmpty() && s.direction?.spotted == true) s.copy(draft = text, direction = null) else s.copy(draft = text)
+        }
         translateDraft()
+    }
+
+    /** Metni yazı alanına koyar ve dilini tanıyıp çevirinin yönünü ona göre kurar. */
+    fun paste(text: String) {
+        spotJob?.cancel()
+        _state.update { it.copy(draft = text) }
+        spotJob = viewModelScope.launch {
+            // Paylaşımla açılışta dil tercihleri henüz okunmamış olabilir.
+            if (settings.value == null) store.settings.first().let { saved ->
+                _state.update { it.copy(mine = saved.mine, theirs = saved.theirs) }
+            }
+            val guesses = try {
+                spotter.spot(text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Dil tanınamadı", e)
+                emptyMap()
+            }
+            _state.update { s ->
+                val language = guesses.confident(s.writeFrom)
+                if (s.draft != text || language == null || language == s.writeFrom) return@update s
+                val to = when {
+                    language != s.mine -> s.mine
+                    s.writeTo != s.mine -> s.writeTo
+                    else -> s.theirs
+                }
+                s.copy(direction = Direction(language, to, spotted = true), draftTranslation = "")
+            }
+            translateDraft()
+        }
     }
 
     /** Seçilen ya da paylaşılan metni Çevir bölümünde açar. */
     fun open(text: String) {
+        _visiting.value = true
         setMode(Mode.Write)
-        write(text.trim())
+        paste(text.trim())
+    }
+
+    /** Uygulama kendi simgesinden açıldı. */
+    fun enter() { _visiting.value = false }
+
+    fun finishWelcome() = change { it.copy(welcomed = true) }
+
+    fun replayWelcome() {
+        stopListening()
+        setMode(Mode.entries.first())
+        enter()
+        change { it.copy(welcomed = false) }
     }
 
     private fun translateDraft() {
         val s = _state.value
-        draft.value = Heard(s.draft, s.mine, s.theirs)
+        draft.tryEmit(Heard(s.draft, s.writeFrom, s.writeTo))
     }
 
     /** Yazılanı konuşmaya ve geçmişe ekler, çevirisiyle döner. */
@@ -241,15 +326,111 @@ class ConversationViewModel(
             notify(Notice.PackFirst(it))
             return null
         }
-        s.turns.lastOrNull()?.let { if (it.source == source && it.to == s.theirs && it.speaker == Side.Mine) return it }
-        val translated = tryTranslate(source, s.mine, s.theirs)
+        val translated = tryTranslate(source, s.writeFrom, s.writeTo)
         if (translated == null) {
             notify(Notice.TranslateFailed)
             return null
         }
-        val turn = history.add(Turn(unsavedId--, now(), Side.Mine, s.mine, s.theirs, source, translated))
-        _state.update { it.copy(turns = it.turns + turn, draftTranslation = translated) }
+        _state.update { if (it.draft.trim() == source) it.copy(draftTranslation = translated) else it }
+        return record(source, translated, s.writeFrom, s.writeTo)
+    }
+
+    private suspend fun record(source: String, translated: String, from: Language, to: Language): Turn {
+        kept?.let { if (it.source == source && it.translated == translated && it.from == from && it.to == to) return it }
+        val s = _state.value
+        val turn = history.add(Turn(unsavedId--, now(), if (from == s.theirs) Side.Theirs else Side.Mine, from, to, source, translated))
+        kept = turn
+        // Konuşmanın dillerinde değilse yalnızca geçmişe girer; karşındaki okuyamayacağı bir balon görmesin.
+        if (setOf(from, to) == setOf(s.mine, s.theirs)) _state.update { it.copy(turns = it.turns + turn) }
         return turn
+    }
+
+    fun swapWriting() {
+        stopListening()
+        spotJob?.cancel()
+        _state.update { s ->
+            s.copy(
+                // Metin de yer değiştirir: çeviri, yeni kaynak olur.
+                draft = s.draftTranslation.ifBlank { s.draft },
+                draftTranslation = "",
+                direction = Direction(s.writeTo, s.writeFrom),
+            )
+        }
+        translateDraft()
+    }
+
+    /** Çevir bölümünün kaynak ya da hedef dilini seçer. */
+    fun setWriteLanguage(source: Boolean, language: Language) {
+        stopListening()
+        spotJob?.cancel()
+        val s = _state.value
+        val (from, to) = when {
+            language == (if (source) s.writeTo else s.writeFrom) -> s.writeTo to s.writeFrom
+            source -> language to s.writeTo
+            else -> s.writeFrom to language
+        }
+        // Elle seçilen yabancı dil kalıcıdır, konuşma da onunla sürer.
+        val theirs = when (s.mine) {
+            from -> to
+            to -> from
+            else -> s.theirs
+        }
+        _state.update { it.copy(theirs = theirs, direction = Direction(from, to), draftTranslation = "") }
+        translateDraft()
+        if (theirs != s.theirs) change { it.copy(theirs = theirs) }
+    }
+
+    // Hazır cümleler
+
+    /** Cümleleri okur ve eksik çevirilerini tamamlayıp saklar; paket sonra silinse de cümle açılır. */
+    fun loadPhrases() {
+        phraseJob?.cancel()
+        phraseJob = viewModelScope.launch {
+            _phrases.value = phraseStore.all()
+            _phrases.value.forEach { phraseIn(it, _state.value.phraseTarget(it.from)) }
+        }
+    }
+
+    private suspend fun phraseIn(phrase: Phrase, to: Language): String? {
+        phrase.translations[to]?.let { return it }
+        val s = _state.value
+        if (s.pack(phrase.from) != Pack.Ready || s.pack(to) != Pack.Ready) return null
+        val text = tryTranslate(phrase.text, phrase.from, to) ?: return null
+        phraseStore.keepTranslation(phrase.id, to, text)
+        _phrases.update { all -> all.map { if (it.id == phrase.id) it.copy(translations = it.translations + (to to text)) else it } }
+        return text
+    }
+
+    fun addPhrase(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val from = _state.value.let { if (it.mode == Mode.Write && clean == it.draft.trim()) it.writeFrom else it.mine }
+        viewModelScope.launch {
+            phraseStore.add(clean, from)
+            loadPhrases()
+        }
+    }
+
+    fun deletePhrase(id: Long) {
+        viewModelScope.launch {
+            phraseStore.delete(id)
+            loadPhrases()
+        }
+    }
+
+    /** Cümleyi konuşmaya ekler, okur ve gösterilecek hâliyle döner. */
+    suspend fun sayPhrase(phrase: Phrase): Turn? {
+        val s = _state.value
+        val to = s.phraseTarget(phrase.from)
+        val text = phraseIn(phrase, to)
+        if (text == null) {
+            val missing = listOf(phrase.from, to).firstOrNull { s.pack(it) != Pack.Ready }
+            notify(if (missing != null) Notice.PackFirst(missing) else Notice.TranslateFailed)
+            return null
+        }
+        stopListening()
+        if (settings.value?.autoSpeak == true) speak(text, to)
+        return record(phrase.text, text, phrase.from, to)
     }
 
     // Diller ve paketler
@@ -269,19 +450,12 @@ class ConversationViewModel(
             side == Side.Mine -> language to s.theirs
             else -> s.mine to language
         }
-        _state.update { it.copy(mine = mine, theirs = theirs) }
+        _state.update { it.copy(mine = mine, theirs = theirs, direction = null) }
         translateDraft()
         change { it.copy(mine = mine, theirs = theirs) }
     }
 
-    /** Çevir bölümünde metin de yer değiştirir: çeviri, yeni kaynak olur. */
-    fun swapLanguages() {
-        val s = _state.value
-        if (s.mode == Mode.Write && s.draftTranslation.isNotBlank()) {
-            _state.update { it.copy(draft = s.draftTranslation, draftTranslation = "") }
-        }
-        setLanguage(Side.Mine, s.theirs)
-    }
+    fun swapLanguages() = setLanguage(Side.Mine, _state.value.theirs)
 
     fun download(language: Language) {
         if (_state.value.pack(language) != Pack.Missing) return
@@ -293,7 +467,8 @@ class ConversationViewModel(
                 translateDraft()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(TAG, "${language.code} paketi inmedi", e)
                 setPack(language, Pack.Missing)
                 notify(Notice.DownloadFailed(language))
             }
@@ -318,7 +493,8 @@ class ConversationViewModel(
             translator.downloaded()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "İnen paketler okunamadı", e)
             return
         }
         _state.update { s ->
@@ -343,6 +519,7 @@ class ConversationViewModel(
     fun deleteTurn(id: Long) {
         viewModelScope.launch {
             history.delete(id)
+            kept = null
             _state.update { s -> s.copy(turns = s.turns.filterNot { it.id == id }) }
             _past.value = history.all()
         }
@@ -351,12 +528,16 @@ class ConversationViewModel(
     fun clearHistory() {
         viewModelScope.launch {
             history.clear()
+            kept = null
             _state.update { it.copy(turns = emptyList()) }
             _past.value = emptyList()
         }
     }
 
-    fun clearScreen() = _state.update { it.copy(turns = emptyList()) }
+    fun clearScreen() {
+        kept = null
+        _state.update { it.copy(turns = emptyList()) }
+    }
 
     fun notify(notice: Notice) = _state.update { it.copy(notice = notice) }
 
@@ -366,12 +547,14 @@ class ConversationViewModel(
         translator.translate(text, from, to).takeIf { it.isNotBlank() }
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w(TAG, "${from.code}-${to.code} çevrilemedi", e)
         null
     }
 
     override fun onCleared() {
         voice.close()
         translator.close()
+        spotter.close()
     }
 }

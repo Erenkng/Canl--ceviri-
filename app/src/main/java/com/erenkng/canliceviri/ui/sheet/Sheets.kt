@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -64,7 +65,6 @@ import com.erenkng.canliceviri.data.ThemeChoice
 import com.erenkng.canliceviri.ui.Glyph
 import com.erenkng.canliceviri.ui.Pressable
 import com.erenkng.canliceviri.ui.QuietButton
-import com.erenkng.canliceviri.ui.stage.rememberTexture
 import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.LocalPalette
 import com.erenkng.canliceviri.ui.theme.Material
@@ -73,7 +73,7 @@ import com.erenkng.canliceviri.ui.theme.Type
 import java.util.Date
 import java.util.Locale
 
-private val Inner = SmoothCorners(Corners.InSheet)
+internal val Inner = SmoothCorners(Corners.InSheet)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,7 +90,7 @@ fun Sheet(onClose: () -> Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Heading(text: String, modifier: Modifier = Modifier) =
+internal fun Heading(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier.semantics { heading() }, LocalPalette.current.ink, style = Type.Title)
 
 @Composable
@@ -107,6 +107,7 @@ class SettingsActions(
     val swap: () -> Unit = {},
     val openHistory: () -> Unit = {},
     val clearScreen: () -> Unit = {},
+    val replayWelcome: () -> Unit = {},
 )
 
 @Composable
@@ -132,7 +133,7 @@ fun SettingsContent(settings: Settings, state: Conversation, actions: SettingsAc
                 Material.entries.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { m ->
-                            MaterialTile(m, m == settings.material, Modifier.weight(1f)) { actions.change { it.copy(material = m) } }
+                            MaterialTile(m, m == settings.material, Modifier.weight(1f).aspectRatio(1.7f)) { actions.change { it.copy(material = m) } }
                         }
                     }
                 }
@@ -173,32 +174,32 @@ fun SettingsContent(settings: Settings, state: Conversation, actions: SettingsAc
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             RowButton(R.drawable.ic_history, stringResource(R.string.history), actions.openHistory)
             if (state.turns.isNotEmpty()) RowButton(R.drawable.ic_close, stringResource(R.string.clear_screen), actions.clearScreen)
+            RowButton(R.drawable.ic_replay, stringResource(R.string.welcome_again), actions.replayWelcome)
         }
     }
 }
 
 @Composable
-private fun LanguageTile(owner: String, language: Language, modifier: Modifier, onClick: () -> Unit) {
+internal fun LanguageTile(owner: String, language: Language, modifier: Modifier, chevron: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Pressable(onClick, p.ground, Inner, modifier.heightIn(min = 68.dp)) {
         Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 10.dp)) {
             Text(owner, color = p.muted, style = Type.Label)
             Text(language.title, color = p.ink, style = Type.Button, maxLines = 1)
         }
+        if (chevron) Glyph(R.drawable.ic_chevron, null, p.ink, Modifier.padding(end = 14.dp))
     }
 }
 
 @Composable
-private fun MaterialTile(material: Material, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun MaterialTile(material: Material, on: Boolean, modifier: Modifier, shape: Shape = Inner, onClick: () -> Unit) {
     val p = LocalPalette.current
     val own = material.palette(p.dark)
-    val texture = rememberTexture(material)
     Box(
-        modifier.aspectRatio(1.7f).clip(Inner)
-            .then(if (on) Modifier.border(3.dp, p.ink, Inner) else Modifier)
+        modifier.clip(shape)
+            .then(if (on) Modifier.border(3.dp, p.ink, shape) else Modifier)
             .drawBehind {
                 drawRect(own.ground)
-                texture(own, 0.7f)
                 // Kenar ışığının küçük bir örneği: alttan yükselir, ortayı boş bırakır.
                 listOf(0.02f to 1, 0.4f to 0, 0.78f to 2, 1f to 4).forEach { (x, color) ->
                     val c = material.glow[color]
@@ -238,7 +239,7 @@ private fun Toggle(title: String, info: String, on: Boolean, onChange: (Boolean)
 }
 
 @Composable
-private fun RowButton(icon: Int, title: String, onClick: () -> Unit) {
+internal fun RowButton(icon: Int, title: String, onClick: () -> Unit) {
     val p = LocalPalette.current
     Pressable(onClick, p.ground, Inner, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Glyph(icon, null, p.ink, Modifier.padding(start = 16.dp))
@@ -250,22 +251,19 @@ private fun RowButton(icon: Int, title: String, onClick: () -> Unit) {
 
 @Composable
 fun LanguageContent(
-    side: Side,
+    title: String,
+    chosen: Language,
     state: Conversation,
     onPick: (Language) -> Unit,
     onDownload: (Language) -> Unit,
     onDelete: (Language) -> Unit,
 ) = Column(Modifier.fillMaxWidth()) {
     val p = LocalPalette.current
-    val chosen = state.language(side)
-    Heading(
-        stringResource(if (side == Side.Mine) R.string.choose_mine else R.string.choose_theirs),
-        Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
-    )
+    Heading(title, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
     LazyColumn(Modifier.padding(horizontal = 8.dp).selectableGroup()) {
         items(Language.entries, key = { it.code }) { language ->
             val on = language == chosen
-            val inUse = language == state.mine || language == state.theirs
+            val inUse = language in listOf(state.mine, state.theirs, state.writeFrom, state.writeTo)
             Row(
                 Modifier.fillMaxWidth().clip(Inner).background(if (on) p.ground else Color.Transparent)
                     .selectable(on, role = Role.RadioButton) { onPick(language) }
@@ -304,10 +302,18 @@ private fun packText(language: Language, pack: Pack) = when {
 }
 
 @Composable
-private fun SmallIcon(icon: Int, label: String, onClick: () -> Unit) = Box(
+internal fun SmallIcon(icon: Int, label: String, onClick: () -> Unit) = Box(
     Modifier.size(52.dp).clip(Inner).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
     Alignment.Center,
 ) { Glyph(icon, null, LocalPalette.current.ink) }
+
+@Composable
+internal fun ConfirmDelete(onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Pressable(
+        onClick, p.ink, SmoothCorners(Corners.inside(Corners.InSheet, 8.dp)), Modifier.padding(horizontal = 8.dp).height(48.dp),
+    ) { Text(stringResource(R.string.delete_confirm), Modifier.padding(horizontal = 14.dp), p.ground, style = Type.Label) }
+}
 
 // Geçmiş
 
@@ -343,10 +349,7 @@ fun HistoryContent(turns: List<Turn>, onDelete: (Long) -> Unit, onClear: () -> U
                         Text(turn.source, color = p.muted, style = Type.Body)
                         Text(turn.translated, color = p.ink, style = Type.Button)
                     }
-                    if (asking == turn.id) Pressable(
-                        { asking = null; onDelete(turn.id) }, p.ink, SmoothCorners(Corners.inside(Corners.InSheet, 8.dp)),
-                        Modifier.padding(horizontal = 8.dp).height(48.dp),
-                    ) { Text(stringResource(R.string.delete_confirm), Modifier.padding(horizontal = 14.dp), p.ground, style = Type.Label) }
+                    if (asking == turn.id) ConfirmDelete { asking = null; onDelete(turn.id) }
                     else SmallIcon(R.drawable.ic_delete, stringResource(R.string.delete)) { asking = turn.id }
                 }
             }

@@ -1,5 +1,21 @@
 # Değişiklikler
 
+## 1.1.0
+
+- **Dil paketleri iniyor:** 1.0.0'da paketler inmediği için çeviri yapılamıyordu, düzeldi.
+- **Hareketli açılış:** Logo büyür, iki yarısı ayrılır ve ekranın iki paneline dönüşür. Android 12 ve üstünde açılış ekranı da seçtiğin renkte gelir.
+- **Tanıtım:** İlk açılışta dilleri, rengi ve mikrofon iznini dört kısa adımda ayarlarsın. Atlayabilir, ayarlardan yeniden izleyebilirsin.
+- **Önce Çevir:** Uygulama artık yazı çevirisiyle açılır. Karşılıklı ve Dinle çubukta hemen yanında durur.
+- **Sade yüzeyler:** Arka plandaki malzeme dokuları kalktı, paneller artık düz renk.
+- **Dili kendisi tanır:** Çevir bölümüne yapıştırdığın ya da başka uygulamadan gönderdiğin metnin dilini anlar ve çeviriyi ona göre kurar. Karşılıklı konuşmanın dilleri değişmez.
+- **Hazır cümleler:** Çubuktaki yer imi düğmesinden açılır. Dokunduğun cümle karşındakinin dilinde bütün ekranda açılır ve okunur. Kendi cümlelerini ekleyebilirsin; bir kez çevrilen cümle saklanır.
+- Renk değişince ekran yumuşakça geçer, ışık kenarı bir kez dolaşır.
+- Bölümler arasında geçerken yazılar dönmez, yerinde solup belirir.
+- Karşındakine gösterdiğin yazı, klavye kapanınca ekranı dolduracak kadar büyür ve kelimeleri bölmez.
+- Çevir bölümünde dilleri değiştirmek artık karşılıklı konuşmanın dillerini değiştirmez.
+- Yazı yazıldıktan sonra inen dil paketi, bekleyen yazıyı kendiliğinden çevirir.
+- Sesle ilgili uyarılar tam ekran gösterimde de görünür.
+
 ## 1.0.0
 
 İlk sürüm.

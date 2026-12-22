@@ -46,6 +46,7 @@ object Type {
     val BubbleLatest = style(21.sp, 27.sp, 500)
     val Caption = style(28.sp, 34.sp, 500)
     val Title = style(26.sp, 31.sp, 600)
+    val Hello = style(60.sp, 66.sp, 600).copy(letterSpacing = (-0.02).em)
 }
 
 @Composable

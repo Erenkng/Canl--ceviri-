@@ -1,0 +1,6 @@
+<resources>
+    <style name="Acilis.Yosun" parent="Acilis.Yosun.Koyu" />
+    <style name="Acilis.Kil" parent="Acilis.Kil.Koyu" />
+    <style name="Acilis.Sedef" parent="Acilis.Sedef.Koyu" />
+    <style name="Acilis.GeceTasi" parent="Acilis.GeceTasi.Koyu" />
+</resources>

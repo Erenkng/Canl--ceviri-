@@ -6,7 +6,8 @@ enum class Side {
     val other get() = if (this == Mine) Theirs else Mine
 }
 
-enum class Mode { Face, Listen, Write }
+/** Çubuktaki sırayla; uygulama ilkinde açılır. */
+enum class Mode { Write, Face, Listen }
 
 /** Söylenmiş ve çevrilmiş tek bir söz. */
 data class Turn(
@@ -28,6 +29,12 @@ data class Live(val speaker: Side, val source: String = "", val translated: Stri
     fun textFor(side: Side) = if (side == speaker) source else translated
 }
 
+/** Kayıtlı cümle ve o güne kadar yapılmış çevirileri. */
+data class Phrase(val id: Long, val text: String, val from: Language, val translations: Map<Language, String> = emptyMap())
+
+/** Çevir bölümünün yönü. [spotted]: dili kullanıcı seçmedi, metinden tanındı. */
+data class Direction(val from: Language, val to: Language, val spotted: Boolean = false)
+
 enum class Pack { Missing, Downloading, Ready }
 
 sealed interface Notice {
@@ -46,16 +53,26 @@ sealed interface Notice {
 data class Conversation(
     val mine: Language = Language.Turkish,
     val theirs: Language = Language.English,
-    val mode: Mode = Mode.Face,
+    val mode: Mode = Mode.entries.first(),
     val turns: List<Turn> = emptyList(),
     val live: Live? = null,
     val listening: Side? = null,
     val packs: Map<Language, Pack> = emptyMap(),
     val draft: String = "",
     val draftTranslation: String = "",
+    /** Boşsa Çevir bölümü konuşmanın dillerini kullanır. Ayrı durur ki yapıştırılan bir mesaj konuşmayı bozmasın. */
+    val direction: Direction? = null,
     val notice: Notice? = null,
 ) {
     fun language(side: Side) = if (side == Side.Mine) mine else theirs
     fun pack(language: Language) = if (language.builtIn) Pack.Ready else packs[language] ?: Pack.Missing
-    val missingPack get() = listOf(mine, theirs).firstOrNull { pack(it) != Pack.Ready }
+    val writeFrom get() = direction?.from ?: mine
+    val writeTo get() = direction?.to ?: theirs
+    val missingPack get() = (if (mode == Mode.Write) listOf(writeFrom, writeTo) else listOf(mine, theirs)).firstMissing()
+
+    /** Hazır cümle karşındakinin dilinde gösterilir; zaten o dildeyse seninkinde. */
+    fun phraseTarget(from: Language) = if (from == theirs) mine else theirs
+    val missingPhrasePack get() = listOf(mine, theirs).firstMissing()
+
+    private fun List<Language>.firstMissing() = firstOrNull { pack(it) != Pack.Ready }
 }

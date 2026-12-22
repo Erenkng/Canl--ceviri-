@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logonun iç halkaları. Büyümesini ui/stage/Opening.kt çizer; ölçüler aynı kalmalı. Android 12+ hareketli resmi ayrı bir katmanda taşıyor ve uygulamaya geçerken bir an kaybediyor, onun için burada kıpırdamaz. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="288dp" android:height="288dp" android:viewportWidth="1536" android:viewportHeight="1536">
+    <path android:pathData="M768,640a128,128 0,0 0,-128 128" android:strokeWidth="92" android:strokeColor="?karsi" android:strokeLineCap="round" />
+    <path android:pathData="M768,896a128,128 0,0 0,128 -128" android:strokeWidth="92" android:strokeColor="?sen" android:strokeLineCap="round" />
+</vector>
