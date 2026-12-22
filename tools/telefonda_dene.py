@@ -155,7 +155,7 @@ def main():
     tap("^Başla$")
     find("^Türkçe konuş$")
 
-    # Sonraki açılışlar seçilen malzemenin renginde gelir, tanıtım bir daha çıkmaz.
+    # Sonraki açılışlar seçilen renkte gelir, tanıtım bir daha çıkmaz.
     launch("2-kil-acik", "Acilis.Kil.Acik")
     find("^Türkçe konuş$")
     shell("cmd uimode night yes")

@@ -40,7 +40,7 @@ class DesignRulesTest {
     }
 
     @Test
-    fun `butun malzemelerde yazi okunur`() {
+    fun `butun renklerde yazi okunur`() {
         for (m in Material.entries) for (p in listOf(m.light, m.dark)) {
             val name = "${m.title} ${if (p.dark) "koyu" else "açık"}"
             for (back in listOf(p.ground, p.panel, p.other)) {
@@ -68,7 +68,7 @@ class DesignRulesTest {
     }
 
     @Test
-    fun `acilis ekrani malzemenin renginde`() = launchMatches(systemDark = false)
+    fun `acilis ekrani secilen renkte`() = launchMatches(systemDark = false)
 
     @Test
     @Config(qualifiers = "night")

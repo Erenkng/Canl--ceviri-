@@ -202,7 +202,7 @@ class ScreenshotTest {
 
     @Test fun tanitimDiller() = welcome("51-tanitim-diller", WelcomeStep.Languages, ThemeChoice.Dark)
 
-    @Test fun tanitimMalzeme() = welcome("52-tanitim-malzeme", WelcomeStep.Look, material = Material.Kil)
+    @Test fun tanitimRenk() = welcome("52-tanitim-renk", WelcomeStep.Look, material = Material.Kil)
 
     @Test fun tanitimMikrofon() = welcome("53-tanitim-mikrofon", WelcomeStep.Microphone, ThemeChoice.Dark)
 

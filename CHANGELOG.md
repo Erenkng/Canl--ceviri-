@@ -2,11 +2,12 @@
 
 ## 1.1.0
 
-- **Hareketli açılış:** Logo büyür, iki yarısı ayrılır ve ekranın iki paneline dönüşür. Android 12 ve üstünde açılış ekranı da seçtiğin malzemenin renginde gelir.
-- **Tanıtım:** İlk açılışta dilleri, malzemeyi ve mikrofon iznini dört kısa adımda ayarlarsın. Atlayabilir, ayarlardan yeniden izleyebilirsin.
+- **Hareketli açılış:** Logo büyür, iki yarısı ayrılır ve ekranın iki paneline dönüşür. Android 12 ve üstünde açılış ekranı da seçtiğin renkte gelir.
+- **Tanıtım:** İlk açılışta dilleri, rengi ve mikrofon iznini dört kısa adımda ayarlarsın. Atlayabilir, ayarlardan yeniden izleyebilirsin.
+- **Sade yüzeyler:** Arka plandaki malzeme dokuları kalktı, paneller artık düz renk.
 - **Dili kendisi tanır:** Çevir bölümüne yapıştırdığın ya da başka uygulamadan gönderdiğin metnin dilini anlar ve çeviriyi ona göre kurar. Karşılıklı konuşmanın dilleri değişmez.
 - **Hazır cümleler:** Çubuktaki yer imi düğmesinden açılır. Dokunduğun cümle karşındakinin dilinde bütün ekranda açılır ve okunur. Kendi cümlelerini ekleyebilirsin; bir kez çevrilen cümle saklanır.
-- Malzeme değişince renkler yumuşakça geçer, ışık kenarı bir kez dolaşır.
+- Renk değişince ekran yumuşakça geçer, ışık kenarı bir kez dolaşır.
 - Çevir bölümünde dilleri değiştirmek artık karşılıklı konuşmanın dillerini değiştirmez.
 - Yazı yazıldıktan sonra inen dil paketi, bekleyen yazıyı kendiliğinden çevirir.
 - Sesle ilgili uyarılar tam ekran gösterimde de görünür.

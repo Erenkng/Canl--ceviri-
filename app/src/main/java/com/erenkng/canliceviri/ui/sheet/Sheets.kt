@@ -65,7 +65,6 @@ import com.erenkng.canliceviri.data.ThemeChoice
 import com.erenkng.canliceviri.ui.Glyph
 import com.erenkng.canliceviri.ui.Pressable
 import com.erenkng.canliceviri.ui.QuietButton
-import com.erenkng.canliceviri.ui.stage.rememberTexture
 import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.LocalPalette
 import com.erenkng.canliceviri.ui.theme.Material
@@ -196,13 +195,11 @@ internal fun LanguageTile(owner: String, language: Language, modifier: Modifier,
 internal fun MaterialTile(material: Material, on: Boolean, modifier: Modifier, shape: Shape = Inner, onClick: () -> Unit) {
     val p = LocalPalette.current
     val own = material.palette(p.dark)
-    val texture = rememberTexture(material)
     Box(
         modifier.clip(shape)
             .then(if (on) Modifier.border(3.dp, p.ink, shape) else Modifier)
             .drawBehind {
                 drawRect(own.ground)
-                texture(own.fleck, 0.7f)
                 // Kenar ışığının küçük bir örneği: alttan yükselir, ortayı boş bırakır.
                 listOf(0.02f to 1, 0.4f to 0, 0.78f to 2, 1f to 4).forEach { (x, color) ->
                     val c = material.glow[color]

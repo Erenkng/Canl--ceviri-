@@ -1,6 +1,6 @@
 <resources>
     <!--
-        Uygulama daha başlamadan telefonun çizdiği açılış ekranı. Seçilen malzemenin ve temanın sürümü sonraki
+        Uygulama daha başlamadan telefonun çizdiği açılış ekranı. Seçilen rengin ve temanın sürümü sonraki
         açılış için telefona bildirilir. Renkler Material.kt içindeki paletlerin aynısıdır; DesignRulesTest karşılaştırır.
     -->
     <integer name="acilis_suresi">460</integer>

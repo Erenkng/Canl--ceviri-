@@ -24,26 +24,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.erenkng.canliceviri.Side
 import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.LocalMaterial
 import com.erenkng.canliceviri.ui.theme.LocalPalette
-import com.erenkng.canliceviri.ui.theme.Material
 import com.erenkng.canliceviri.ui.theme.smoothRect
 import kotlin.math.PI
 import kotlin.math.max
@@ -65,23 +58,20 @@ fun Backdrop(
 ) {
     val palette = LocalPalette.current
     val material = LocalMaterial.current
-    val texture = rememberTexture(material)
     val light = rememberLight(speaking, voice)
     val path = remember { Path() }
     val painter = remember { LightPainter() }
     val ground by blended(palette.ground)
     val mineColor by blended(palette.panel)
     val theirsColor by blended(palette.other)
-    val fleck by blended(palette.fleck)
     val glow = material.glow.map { blended(it) }
 
     Canvas(modifier) {
         val shown = intro.surface
         val (m, t) = mine() to theirs()
         drawRect(ground)
-        texture(fleck, 0.45f * shown)
-        panel(path, t, theirsColor, fleck, texture, shown)
-        panel(path, m, mineColor, fleck, texture, shown)
+        panel(path, t, theirsColor, shown)
+        panel(path, m, mineColor, shown)
         painter.draw(this, glow, palette.dark, light(wide).flare(shown, max(intro.burst, burst())))
         if (intro.running) {
             val screen = size / density
@@ -103,30 +93,15 @@ private fun LightState.flare(shown: Float, burst: Float) =
     if (shown >= 1f && burst < 0.001f) this
     else copy(time = time + burst * 0.8f, mine = max(mine * shown, burst), theirs = max(theirs * shown, burst), voice = max(voice, burst))
 
-/** Malzeme ya da tema değişince renkler birbirine akar. */
+/** Renk ya da tema değişince eskisi yenisine akar. */
 @Composable
-private fun blended(color: Color) = animateColorAsState(color, tween(560), label = "malzeme")
+private fun blended(color: Color) = animateColorAsState(color, tween(560), label = "renk")
 
-private typealias Texture = DrawScope.(Color, Float) -> Unit
-
-@Composable
-fun rememberTexture(material: Material): Texture {
-    val image = ImageBitmap.imageResource(material.texture)
-    return remember(image) {
-        val brush = ShaderBrush(ImageShader(image, TileMode.Repeated, TileMode.Repeated))
-        val draw: Texture = { fleck, alpha -> drawRect(brush, alpha = alpha, colorFilter = ColorFilter.tint(fleck)) }
-        draw
-    }
-}
-
-private fun DrawScope.panel(path: Path, dp: Rect, color: Color, fleck: Color, texture: Texture, alpha: Float) {
+private fun DrawScope.panel(path: Path, dp: Rect, color: Color, alpha: Float) {
     if (dp.height < 1f || dp.width < 1f || alpha <= 0f) return
     path.reset()
     path.smoothRect(Rect(dp.left * density, dp.top * density, dp.right * density, dp.bottom * density), Corners.Panel.toPx())
-    clipPath(path) {
-        drawRect(color, alpha = alpha)
-        texture(fleck, 0.45f * alpha)
-    }
+    drawPath(path, color, alpha)
 }
 
 /** Biri konuşurken akar, susulunca birkaç saniyede durulur; duran ışık pil harcamaz. */

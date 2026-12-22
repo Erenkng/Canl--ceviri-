@@ -43,7 +43,7 @@
     <string name="choose_theirs">Karşındakinin dili</string>
     <string name="choose_from">Hangi dilden</string>
     <string name="choose_to">Hangi dile</string>
-    <string name="material">Malzeme</string>
+    <string name="material">Renk</string>
     <string name="theme">Tema</string>
     <string name="theme_system">Telefona uy</string>
     <string name="theme_light">Açık</string>
@@ -78,8 +78,8 @@
     <string name="welcome_languages_ready">Dil paketleri telefonda. Çeviri internetsiz çalışır.</string>
     <string name="welcome_download">Şimdi indir</string>
     <string name="welcome_later">Sonra</string>
-    <string name="welcome_look">Bir malzeme seç</string>
-    <string name="welcome_look_info">Kenardaki ışık konuşanın tarafında yanar. Malzemeyi ayarlardan yine değiştirebilirsin.</string>
+    <string name="welcome_look">Bir renk seç</string>
+    <string name="welcome_look_info">Kenardaki ışık konuşanın tarafında yanar. Rengi ayarlardan yine değiştirebilirsin.</string>
     <string name="welcome_next">Devam et</string>
     <string name="welcome_mic">Sıra mikrofonda</string>
     <string name="welcome_mic_info">Yalnızca konuşma düğmesine bastığında dinler. Sesini yazıya telefonunun ses tanıma hizmeti döker, bunun için internet gerekebilir.</string>

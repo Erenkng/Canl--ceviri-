@@ -139,7 +139,7 @@ fun Welcome(
         snapshotFlow { intro.running }.first { !it }
         host.run(step, state.mine)
     }
-    // Yeni malzeme seçilince ışık bir kez bütün kenarı dolaşır.
+    // Yeni renk seçilince ışık bir kez bütün kenarı dolaşır.
     val spark = remember { Animatable(1f) }
     val before = remember { arrayOf(material) }
     LaunchedEffect(material) {
