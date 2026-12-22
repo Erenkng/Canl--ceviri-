@@ -180,15 +180,42 @@ class SignTest {
 
     // Yüz
 
-    private fun face(signer: FakeSigner) = FaceReader().also { reader -> signer.frames.forEach { reader.add(it, signing = false) } }
+    private fun face(signer: FakeSigner) =
+        FaceReader().also { reader -> signer.frames.forEach { reader.add(it, signing = it.sees(SignFrame.RIGHT_HAND)) } }
 
     @Test
     fun `kalkan ya da catilan kas soru demektir`() {
         for (away in listOf(0.6f, -0.6f)) {
-            assertTrue("$away", face(FakeSigner().rest(1000).apply { brows = away }.rest(500)).asking)
-            assertFalse("bir anlık kıpırtı, $away", face(FakeSigner().rest(1000).apply { brows = away }.rest(150).apply { brows = 0f }.rest(500)).asking)
+            assertTrue("$away", face(FakeSigner().rest(1000).apply { brows = away }.sign(Motions.water)).asking)
+            assertFalse("bir anlık kıpırtı, $away", face(FakeSigner().rest(1000).apply { brows = away }.sign(Motions.water, 100).apply { brows = 0f }.sign(Motions.water)).asking)
+            assertFalse("cevap beklerken, $away", face(FakeSigner().rest(1000).sign(Motions.water).apply { brows = away }.rest(1500)).asking)
         }
-        assertFalse("kaşı hep kalkık duran", face(FakeSigner().apply { brows = 0.5f }.rest(4000)).asking)
+        assertFalse("kaşı hep kalkık duran", face(FakeSigner().apply { brows = 0.5f }.rest(1000).sign(Motions.water, 3000)).asking)
+    }
+
+    @Test
+    fun `egilen basin kasi catik sayilmaz`() {
+        fun bent(bow: Float, brows: Float) = face(FakeSigner().rest(1000).also { it.bow = bow; it.brows = brows }.sign(Motions.water))
+        assertFalse("öne eğilince kaş çatık ölçülür", bent(0.22f, -0.4f).asking)
+        assertFalse("arkaya yatınca kalkık ölçülür", bent(-0.22f, 0.4f).asking)
+        assertTrue("öne eğilip kaşını kaldıran soruyor", bent(0.22f, 0.1f).asking)
+    }
+
+    @Test
+    fun `karsidaki degisince duragan yuz yeniden ogrenilir`() {
+        val first = FakeSigner().rest(3000)
+        assertFalse("ilki gitti, kaşları yüksek duran biri geldi", face(first.nobody(1200).apply { brows = 0.6f }.rest(300).sign(Motions.water)).asking)
+        assertTrue("ikincisi de sorabilir", face(first.rest(1000).apply { brows = 0f }.sign(Motions.water)).asking)
+    }
+
+    @Test
+    fun `yuz yalniz son isaretin uzerine okunur`() {
+        val signer = FakeSigner().rest(1000).apply { brows = 0.6f }.sign(Motions.water).apply { brows = 0f }
+        for (side in listOf(0.2f, -0.2f, 0.2f, -0.2f, 0f)) signer.apply { turn = side }.rest(200)
+        val reader = face(signer)
+        assertTrue(reader.asking && reader.refusing)
+        reader.signed(signer.time)
+        assertFalse(reader.asking || reader.refusing)
     }
 
     @Test
@@ -197,6 +224,7 @@ class SignTest {
         assertTrue(face(nod(0.2f, -0.2f, 0.2f, -0.2f)).refusing)
         assertFalse("bir yana bakıp dönmek", face(nod(0.2f, 0f)).refusing)
         assertFalse("ağır ağır etrafa bakmak", face(nod(0.2f, -0.2f, 0.2f, -0.2f, each = 900)).refusing)
+        assertFalse("işaret ederken hafifçe oynayan baş", face(nod(0.07f, -0.07f, 0.07f, -0.07f, 0.07f)).refusing)
         val reader = face(nod(0.2f, -0.2f, 0.2f, -0.2f))
         reader.nextSentence()
         assertFalse("yeni cümle", reader.refusing)

@@ -117,6 +117,11 @@ class SignViewModel(
     init {
         viewModelScope.launch {
             settingsStore.settings.collect { s ->
+                if (s.signFront != settings?.signFront) {
+                    // Öbür kamera başka birine bakar.
+                    cutter.reset()
+                    face.newFace()
+                }
                 settings = s
                 _state.update { it.copy(language = s.mine, known = known()) }
                 warm()
@@ -130,7 +135,7 @@ class SignViewModel(
         }
         viewModelScope.launch {
             for (sign in cut) {
-                if (_state.value.lesson != null) learn(sign) else accept(withContext(work) { read(sign) })
+                if (_state.value.lesson != null) learn(sign) else accept(withContext(work) { read(sign) }, sign.first().time)
                 reading--
             }
         }
@@ -183,7 +188,7 @@ class SignViewModel(
             frame.time - seen > NOBODY -> Sight.Nobody
             else -> Sight.Ready
         }
-        _state.update { it.copy(sight = sight, asking = it.asking || (face.asking && it.words.isNotEmpty() && !it.done)) }
+        _state.update { it.copy(sight = sight, asking = if (it.done) it.asking else face.asking && it.words.isNotEmpty()) }
         if (sign != null) {
             reading++
             cut.trySend(sign)
@@ -207,8 +212,9 @@ class SignViewModel(
         }
     }
 
-    private suspend fun accept(guesses: List<Guess>) {
+    private suspend fun accept(guesses: List<Guess>, start: Long) {
         val likely = guesses.filter { it.chance >= POSSIBLE }.sortedByDescending { it.chance }
+        if (likely.isNotEmpty()) face.signed(start)
         val sure = likely.firstOrNull()?.takeIf { it.chance >= SURE }
         val others = likely.filter { it != sure }.take(3).map { it.word }
         if (sure == null) {

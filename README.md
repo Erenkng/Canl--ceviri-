@@ -22,7 +22,7 @@ Yazdığını, karşılıklı konuşmayı ve dinlediğini çeviren, işaret dili
 
 Çubuktaki el simgesine dokununca ekran kameraya döner. Uygulama işaret edenin ellerini ve yüzünü okur, tanıdığı işaretleri yazıya döker.
 
-- Kalkan ya da çatılan kaş cümleyi soru yapar, iki yana sallanan baş “değil” ekler.
+- Son işarette belirgin biçimde kalkan ya da çatılan kaş cümleyi soru yapar, iki yana sallanan baş “değil” ekler.
 - Emin olmadığı işareti yazmaz, hangisi olduğunu sorar.
 - **Cevap ver** deyip konuşursan söylediğin, karşındaki okusun diye büyük yazıyla çıkar.
 - Bilmediği işareti öğretebilirsin: sağ üstteki kitap simgesine dokun, anlamını yaz, işareti üç kez göster.
@@ -33,17 +33,19 @@ Tek tek işaretleri okur, aralarında kısa bir an durmak gerekir. Parmak alfabe
 
 ### Ne kadar doğru okuyor?
 
-Açık veri kümelerindeki gerçek kayıtlar uygulamanın kendi koduyla okunarak ölçüldü. Telefon kamerasıyla canlı ölçüm henüz yapılmadı.
+Açık veri kümelerindeki gerçek kayıtlar uygulamanın kendi kodu ve modelleriyle okunarak ölçüldü. Telefon kamerasıyla canlı ölçüm henüz yapılmadı.
 
 | Ne okundu | Sonuç |
 | --- | --- |
 | Hazır ASL kelimeleri: [PopSign](https://huggingface.co/datasets/sign/popsign-images), 8 kişi, 1072 işaret | Yarısından biraz çoğunu (%56) kendiliğinden yazdı, yazdıklarının %96’sı doğru |
 | Aynı kayıtlardan elin en az üç karede göründüğü 486 işaret | %80’ini yazdı, yazdıklarının %98’i doğru |
 | Öğretilen işaret, öğreten kişi yapınca: [MINDS-Libras](https://huggingface.co/datasets/danielelvs/multilingual-islr-mediapipe), 3 kişi, 119 deneme | %92’sini doğru yazdı, en çok %1’ini yanlış |
+| Aynı kişilerin öğretmediği işaretler | %15’ine öğretilenlerden birini yazdı |
 | Öğretilen işaret, başkası yapınca: aynı kişiler, 598 deneme | %26’sını doğru yazdı, %42’sinde doğrusunu seçenek olarak sundu |
 | ASL açıkken başka bir işaret dili (Libras), 300 kayıt | Yaklaşık üçte birine yanlış bir ASL kelimesi yazdı |
+| Yüz: aynı PopSign kayıtlarından üçer işaretlik 354 düz cümle | %1,7’sini haksız yere soru, %0,8’ini olumsuz yaptı |
 
-PopSign kayıtları saniyede yalnızca 5 kare içeriyor, telefon daha sık bakar. Öte yandan ASL modeli de aynı projenin kayıtlarıyla eğitildi, günlük kullanımda sonuç daha düşük olabilir.
+Sorulan ve başla reddedilen cümlelerin ne kadarını yakaladığı ölçülmedi, elde böyle kayıt yok. PopSign kayıtları saniyede yalnızca 5 kare içeriyor, telefon daha sık bakar. Öte yandan ASL modeli de aynı projenin kayıtlarıyla eğitildi, günlük kullanımda sonuç daha düşük olabilir.
 
 ## Bilmen gerekenler
 

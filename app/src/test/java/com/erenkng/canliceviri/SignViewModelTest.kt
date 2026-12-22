@@ -35,6 +35,7 @@ class SignViewModelTest {
     private val store = FakeSignStore()
     private val said = mutableListOf<String>()
     private val signer = FakeSigner()
+    private lateinit var stored: FakeSettings
     private var sent = 0
 
     private val water = SignWord("water", "su", "water")
@@ -45,7 +46,8 @@ class SignViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.model(signs: FakeSigns = FakeSigns(), settings: Settings = Settings(), translator: FakeTranslator = FakeTranslator()): SignViewModel {
-        val vm = SignViewModel(camera, signs, store, translator, FakeSettings(settings), dispatcher)
+        stored = FakeSettings(settings)
+        val vm = SignViewModel(camera, signs, store, translator, stored, dispatcher)
         backgroundScope.launch { vm.said.toList(said) }
         vm.watch(true)
         advanceUntilIdle()
@@ -134,12 +136,30 @@ class SignViewModelTest {
     @Test
     fun `kaslar soru, sallanan bas hayir ekler`() = runTest(dispatcher) {
         val vm = model(FakeSigns(sure(water), sure(want)))
-        film { rest(1200).sign(Motions.water); brows = 0.7f; rest(500); brows = 0f; rest(2000) }
+        film { rest(1200); brows = 0.7f; sign(Motions.water).rest(300); brows = 0f; rest(2000) }
         assertEquals("Su?", vm.state.value.sentence)
         film { sign(Motions.thanks) }
         assertFalse("yeni cümle soru değil", vm.state.value.asking)
         film { for (side in listOf(0.2f, -0.2f, 0.2f, -0.2f, 0f)) { turn = side; rest(200) }; rest(2000) }
         assertEquals(listOf("Su?", "İstemek değil"), said)
+    }
+
+    @Test
+    fun `ilk isaretteki kas ve bas hareketi cumleyi degistirmez`() = runTest(dispatcher) {
+        val vm = model(FakeSigns(sure(water), sure(want)))
+        film { rest(1200); brows = 0.7f; sign(Motions.water); brows = 0f; for (side in listOf(0.2f, -0.2f, 0.2f, -0.2f, 0f)) { turn = side; rest(200) } }
+        assertEquals("şimdilik soru", "Su?", vm.state.value.sentence)
+        film { sign(Motions.thanks).rest(2500) }
+        assertEquals(listOf("Su istemek"), said)
+    }
+
+    @Test
+    fun `kamera cevrilince oncekinin yuzu olcu alinmaz`() = runTest(dispatcher) {
+        model(FakeSigns(sure(water)))
+        film { rest(3000) }
+        stored.update { it.copy(signFront = true) }
+        film { brows = 0.6f; rest(300).sign(Motions.water).rest(2500) }
+        assertEquals("kaşları yüksek duran birine geçildi", listOf("Su"), said)
     }
 
     @Test

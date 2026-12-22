@@ -70,9 +70,19 @@ class FakeSigner(
     /** Kaşların ve başın o anki hâli. */
     var brows = 0f
     var turn = 0f
+    var bow = 0f
 
     /** Eller görünmüyor. */
     fun rest(ms: Long) = shoot(ms) { null to null }
+
+    /** Kimse görünmüyor. */
+    fun nobody(ms: Long): FakeSigner {
+        repeat((ms * fps / 1000).toInt()) {
+            frames += SignFrame(time, FloatArray(SignFrame.COUNT * 3) { Float.NaN }, RATIO)
+            time += 1000L / fps
+        }
+        return this
+    }
 
     /** Eller kucakta, dirsekten aşağıda duruyor. */
     fun lap(ms: Long) = shoot(ms) { Hand(-0.25f, 1.35f, Flat) to Hand(0.25f, 1.35f, Flat) }
@@ -116,7 +126,7 @@ class FakeSigner(
         put(RIGHT_SHOULDER, -0.5f, 0f)
         put(LEFT_ELBOW, 0.62f, 0.85f)
         put(RIGHT_ELBOW, -0.62f, 0.85f)
-        put(NOSE, 0.6f * turn, -0.62f)
+        put(NOSE, 0.6f * turn, -0.62f + 0.6f * bow)
         put(LEFT_EYE, 0.145f, -0.76f)
         put(RIGHT_EYE, -0.145f, -0.76f)
         put(LEFT_CHEEK, 0.3f, -0.62f)
