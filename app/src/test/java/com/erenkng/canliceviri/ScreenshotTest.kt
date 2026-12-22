@@ -159,6 +159,10 @@ class ScreenshotTest {
         ),
     )
 
+    @Test fun konusmaPaketi() = stage("30-konusma-paketi", talk.copy(notice = Notice.FasterSpeech(Language.Turkish)))
+
+    @Test fun konusmaPaketiBuyuk() = stage("31-konusma-paketi-buyuk", talk.copy(notice = Notice.FasterSpeech(Language.Turkish)), fontScale = 1.5f)
+
     @Test fun buyukYazi() = stage("13-buyuk-yazi", talk, fontScale = 1.5f)
 
     @Test @Config(qualifiers = "w360dp-h640dp-xhdpi")

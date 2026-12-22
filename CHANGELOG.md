@@ -7,6 +7,10 @@
 - **Hazır kelimeler:** Amerikan İşaret Dili’nden (ASL) 250 günlük kelime hazır gelir. Emin olmadığında yazmaz, hangisi olduğunu sorar.
 - **Kendi işaretlerin:** Anlamını yazıp işareti üç kez gösterirsin, uygulama öğrenir. Türk İşaret Dili (TİD) için hazır kelime olmadığından işaretleri böyle eklersin.
 - **Konuşarak cevap:** Söylediğin büyük yazıyla çıkar, karşındaki ekrandan okur.
+- **Konuşma daha çabuk yazılır:**
+  - Android 13 ve üstünde konuşma paketi telefonda olan dil internete gitmeden tanınır. Paket eksikse uygulama ilk sözden sonra bir kez önerir.
+  - Sözcükler kesinleşmeden görünür, sustuğunda söz bir iki saniyede biter.
+  - Çevir bölümünde çeviri, sen konuşurken de akar.
 - Uygulama simgesine uzun basınca işaret dili doğrudan açılır.
 - Yazarken başka uygulamadan metin gelirse çevirisi artık klavyenin arkasında kalmaz.
 - Android 12 ve altında çeviriyi kopyalayınca “Kopyalandı” yazısı çıkar.

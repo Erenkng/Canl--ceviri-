@@ -53,7 +53,7 @@ Duran kişi işaret yapmış sayılmaz. Elleri havada dört insan resmine yakla�
 
 - **Kamera** yalnızca işaret dili bölümü açıkken çalışır. Görüntü kaydedilmez ve telefondan çıkmaz. Öğrettiğin işaretlerden yalnızca el ve gövde noktaları telefonda saklanır.
 - **Google’a giden ölçümler:** Çeviriyi yapan [ML Kit](https://developers.google.com/ml-kit/terms) ve elleri bulan [MediaPipe](https://developers.google.com/edge/mediapipe/solutions/privacy), Google’a kullanım ve hız ölçümleri gönderir. Yazdıkların ve kameranın gördükleri bunların içinde yoktur.
-- **Konuşmayı yazıya dökme** telefonun kendi ses tanıma hizmetiyle yapılır. Telefona ve dile göre internet isteyebilir, ses o hizmetin sunucusuna gidebilir.
+- **Konuşmayı yazıya dökme** telefonun kendi ses tanıma hizmetiyle yapılır. Android 13 ve üstünde dilin konuşma paketi telefondaysa önce telefonun içindeki tanıma denenir. Diğer durumlarda telefona ve dile göre internet isteyebilir, ses o hizmetin sunucusuna gidebilir.
 - **Sesli okuma** için telefonda o dilin sesi yüklü olmalı.
 - **Arka kapak** düğmesi yalnızca telefon üreticisi uygulamalara izin veriyorsa görünür.
 - Katlanır ekran düzenleri ekran görüntüsü testleriyle doğrulandı, gerçek bir katlanır telefonda henüz denenmedi.

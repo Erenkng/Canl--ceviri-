@@ -47,6 +47,12 @@ class FakeSpeech(vararg rounds: List<SpeechEvent>) : SpeechEngine {
         round.forEach { emit(it) }
     }
     override fun finish() { finished++ }
+    val slow = mutableSetOf<Language>()
+    val sped = mutableListOf<Language>()
+    override fun prepare(language: Language) = Unit
+    override fun canSpeedUp(language: Language) = language in slow
+    override fun speedUp(language: Language) { sped += language }
+    override fun close() = Unit
 }
 
 class FakeSpotter(val guesses: MutableMap<String, Map<Language, Float>> = mutableMapOf()) : LanguageSpotter {

@@ -73,6 +73,7 @@ class StageActions(
     val keep: () -> Unit = {},
     val openAppSettings: () -> Unit = {},
     val dismissNotice: () -> Unit = {},
+    val speedUpSpeech: (Language) -> Unit = {},
     val toggleCover: () -> Unit = {},
 )
 

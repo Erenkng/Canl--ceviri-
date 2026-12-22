@@ -49,6 +49,9 @@ sealed interface Notice {
     data class DownloadFailed(val language: Language) : Notice
     data class PackFirst(val language: Language) : Notice
     data object TranslateFailed : Notice
+
+    /** Konuşma paketi inerse telefon bu dili internetsiz ve daha hızlı tanır. */
+    data class FasterSpeech(val language: Language) : Notice
 }
 
 data class Conversation(
