@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -282,8 +283,11 @@ private fun LanguageButton(language: Language, modifier: Modifier, spotted: Bool
     Pressable(onClick, p.ground, SmoothCorners(Corners.InPanel), modifier.height(60.dp)) {
         Column(Modifier.weight(1f, fill = false).padding(start = 12.dp).then(if (spotted) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)) {
             if (spotted) Text(stringResource(R.string.write_spotted), color = p.muted, style = Type.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // "Ukraynaca" dar ekranda kesilmesin, biraz küçülsün.
-            Text(language.title, color = p.ink, style = Type.Button, maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, Type.Button.fontSize, 0.5.sp))
+            // "Ukraynaca" dar ekranda kesilmesin, biraz küçülsün. Yalnız ene bakar: panel açılırken basık kalan yazı bir daha büyümüyordu.
+            Text(
+                language.title, Modifier.wrapContentHeight(unbounded = true), p.ink, style = Type.Button, maxLines = 1,
+                autoSize = TextAutoSize.StepBased(10.sp, Type.Button.fontSize, 0.5.sp),
+            )
         }
         Glyph(R.drawable.ic_chevron, null, p.ink, Modifier.padding(start = 2.dp, end = 8.dp), 20.dp)
     }

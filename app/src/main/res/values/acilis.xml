@@ -3,7 +3,6 @@
         Uygulama daha başlamadan telefonun çizdiği açılış ekranı. Seçilen rengin ve temanın sürümü sonraki
         açılış için telefona bildirilir. Renkler Material.kt içindeki paletlerin aynısıdır; DesignRulesTest karşılaştırır.
     -->
-    <integer name="acilis_suresi">460</integer>
     <attr name="zemin" format="color" />
     <attr name="karsi" format="color" />
     <attr name="sen" format="color" />
@@ -11,7 +10,6 @@
     <style name="Acilis" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">?zemin</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/acilis_logosu</item>
-        <item name="windowSplashScreenAnimationDuration">@integer/acilis_suresi</item>
         <item name="postSplashScreenTheme">@style/Tema</item>
     </style>
     <style name="Acilis.Acik" parent="Acilis">

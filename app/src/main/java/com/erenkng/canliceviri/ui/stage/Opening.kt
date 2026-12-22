@@ -29,14 +29,14 @@ import kotlin.math.sin
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
-// Logonun ölçüleri; acilis_logosu.xml ile aynı. Telefon onu 288 dp'lik kutuya 1536 birim olarak çizer.
+// Logonun ölçüleri; iç halkalar acilis_logosu.xml ile aynı. Telefon onu 288 dp'lik kutuya 1536 birim olarak çizer.
 internal const val LOGO_BOX = 288f
 private const val LOGO_UNIT = LOGO_BOX / 1536f
 private const val OUTER = 286 * LOGO_UNIT
 private const val INNER = 128 * LOGO_UNIT
 private const val STROKE = 92 * LOGO_UNIT
 
-internal const val RING = 460f
+internal const val RING = 380f
 private const val FLIGHT = 800f
 private const val END = RING + FLIGHT
 
@@ -50,6 +50,9 @@ class Intro(done: Boolean = true) {
     private val arrived = CompletableDeferred<Unit>()
     private val handover = CompletableDeferred<Unit>()
     private var logo by mutableStateOf<Rect?>(null)
+
+    /** Uygulamanın logosu son [match] sonrasında çizildi mi. */
+    internal var drawn = false
 
     val running by derivedStateOf { clock < END }
 
@@ -74,26 +77,18 @@ class Intro(done: Boolean = true) {
     internal val burst get() = 0.6f * sin(ramp((time - 0.12f) / 0.88f) * PI.toFloat())
     internal val ringAlpha get() = 1f - ramp((time - 0.5f) / 0.4f)
 
-    /** Telefonun açılış ekranı uygulamaya geçti; [takeOver] gelene kadar başlama. */
-    fun expect() {
+    /** Telefonun açılış ekranı geldi: logoyu oradakiyle aynı yere koyar ve [takeOver] gelene kadar bekler. [logo] dp cinsinden kutusu. */
+    fun match(logo: Rect?) {
         arrived.complete(Unit)
-    }
-
-    /**
-     * Perde kalkmadan önce uygulamanın logosu oradakinin tıpkısı olur.
-     * @param logo oradaki logonun kutusu, dp
-     * @param opened halkalar orada açıldı mı; Android 11 ve öncesinde duran bir resimdir
-     */
-    fun match(logo: Rect?, opened: Boolean) {
         if (!waiting) return
         this.logo = logo
-        if (opened) clock = RING
+        drawn = false
     }
 
-    /** Telefonun açılış ekranı kalktı, hareket buradan sürer. */
+    /** Telefonun açılış ekranı kalktı, hareket başlar. */
     fun takeOver() {
         waiting = false
-        expect()
+        arrived.complete(Unit)
         handover.complete(Unit)
     }
 
@@ -132,6 +127,7 @@ private fun ramp(x: Float): Float {
 
 /** [first] ve [second]: halka çiftlerinin köşesine oturduğu panellerin o anki yeri, dp. */
 internal fun DrawScope.introRings(intro: Intro, first: Rect, second: Rect, palette: Palette) {
+    intro.drawn = true
     val alpha = intro.ringAlpha
     if (alpha <= 0f) return
     val t = intro.flight

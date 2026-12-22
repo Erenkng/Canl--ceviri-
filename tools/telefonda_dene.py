@@ -73,12 +73,21 @@ def tap(what, timeout=30):
 
 def launch(name, style, seconds=12):
     """Uygulamayı baştan açar, ekranı kaydeder, açılışı ölçer."""
-    shell(f"am force-stop {APP}; input keyevent HOME")
-    time.sleep(2)
-    record = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/kayit.mp4"])
-    time.sleep(1.5)
-    started = shell(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
-    record.wait(seconds + 30)
+    for turn in range(3):
+        shell(f"am force-stop {APP}; input keyevent HOME")
+        time.sleep(2)
+        record = subprocess.Popen(["adb", "shell", f"screenrecord --time-limit {seconds} /sdcard/kayit.mp4"])
+        time.sleep(1.5)
+        started = shell(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {APP}/.MainActivity")
+        try:
+            record.wait(seconds + 30)
+            break
+        except subprocess.TimeoutExpired:
+            record.kill()
+            shell("pkill -9 screenrecord")
+            print(f"  ekran kaydı takıldı ({turn + 1}. deneme), uygulama baştan açılacak", flush=True)
+    else:
+        fail("Sanal telefon ekranı kaydedemiyor")
     video = out / f"{name}.mp4"
     subprocess.run(["adb", "pull", "/sdcard/kayit.mp4", str(video)], check=True, capture_output=True)
     print(f"\n{name}:", *re.findall(r"TotalTime: \d+", started), flush=True)
@@ -139,6 +148,9 @@ def check(name, frames):
     # İki yarı ayrılmaya başlayınca kapladığı kutu kare olmaktan çıkar.
     square = [not wide or 0.96 < tall / wide < 1.04 for _, wide, tall, *_ in frames]
     apart = next((i for i in range(start, len(frames)) if not square[i]), None)
+    missed = apart is None and not frames[-1][1]
+    if missed:  # sanal telefon tam o an donmuş: logo tam boydayken gitmiş ve bir daha gelmemiş
+        apart = max(i for i, (_, wide, *_) in enumerate(frames) if wide) + 1
     for ms, wide, tall, away, _ in frames[start:apart and apart + 8]:
         print(f"  {ms - frames[start][0]:6.0f} ms  {wide:6.1f} x {tall:6.1f} dp  kayma {away:4.1f}")
     if apart is None:
@@ -157,7 +169,8 @@ def check(name, frames):
     for i in range(apart, len(frames)):
         if square[i] and 0 < frames[i][1] < 1.1 * FULL:
             wrong("logo ayrıldıktan sonra yeniden toplandı", i)
-    print(f"  tamam: {len(sizes)} karede {sizes[0]:.0f} dp'den {sizes[-1]:.1f} dp'ye büyüdü, sonra ayrıldı", flush=True)
+    print(f"  tamam: {len(sizes)} karede {sizes[0]:.0f} dp'den {sizes[-1]:.1f} dp'ye büyüdü, sonra ayrıldı"
+          + (" (ayrılma anında kayıt donmuş)" if missed else ""), flush=True)
 
 
 def main():

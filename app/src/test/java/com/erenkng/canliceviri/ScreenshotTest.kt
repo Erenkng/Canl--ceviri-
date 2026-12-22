@@ -43,6 +43,7 @@ import com.erenkng.canliceviri.ui.stage.Fold
 import com.erenkng.canliceviri.ui.stage.Insets
 import com.erenkng.canliceviri.ui.stage.Intro
 import com.erenkng.canliceviri.ui.stage.LOGO_BOX
+import com.erenkng.canliceviri.ui.stage.RING
 import com.erenkng.canliceviri.ui.stage.ShowScreen
 import com.erenkng.canliceviri.ui.stage.Stage
 import com.erenkng.canliceviri.ui.stage.StageActions
@@ -241,7 +242,7 @@ class ScreenshotTest {
                 Stage(Conversation(packs = talk.packs), { 0f }, StageActions(), phone, null, false, true, CoverState.Unsupported, intro = intro)
             }
         }
-        listOf(0L, 460L, 220L, 100L, 160L, 340L).forEachIndexed { i, step ->
+        listOf(0L, RING.toLong(), 220L, 100L, 160L, 340L).forEachIndexed { i, step ->
             rule.mainClock.advanceTimeBy(step)
             rule.onRoot().captureRoboImage("build/ekranlar/60-acilis-${i + 1}.png")
         }

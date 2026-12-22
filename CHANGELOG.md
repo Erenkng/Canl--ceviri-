@@ -10,6 +10,8 @@
 - **Dili kendisi tanır:** Çevir bölümüne yapıştırdığın ya da başka uygulamadan gönderdiğin metnin dilini anlar ve çeviriyi ona göre kurar. Karşılıklı konuşmanın dilleri değişmez.
 - **Hazır cümleler:** Çubuktaki yer imi düğmesinden açılır. Dokunduğun cümle karşındakinin dilinde bütün ekranda açılır ve okunur. Kendi cümlelerini ekleyebilirsin; bir kez çevrilen cümle saklanır.
 - Renk değişince ekran yumuşakça geçer, ışık kenarı bir kez dolaşır.
+- Bölümler arasında geçerken yazılar dönmez, yerinde solup belirir.
+- Karşındakine gösterdiğin yazı, klavye kapanınca ekranı dolduracak kadar büyür ve kelimeleri bölmez.
 - Çevir bölümünde dilleri değiştirmek artık karşılıklı konuşmanın dillerini değiştirmez.
 - Yazı yazıldıktan sonra inen dil paketi, bekleyen yazıyı kendiliğinden çevirir.
 - Sesle ilgili uyarılar tam ekran gösterimde de görünür.

@@ -115,25 +115,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Telefonun açılış ekranındaki logo kendi hareketini bitirir; uygulama onu aynı yerden devralır. */
+    /** Telefonun açılış ekranındaki logo durur. Uygulama aynısını altına çizer, perde ancak ondan sonra kalkar. */
     private fun handOver(splash: SplashScreenViewProvider, intro: Intro) {
-        intro.expect()
-        val curtain = splash.view
-        val opened = splash.iconAnimationStartMillis > 0
-        val left = if (opened) splash.iconAnimationStartMillis + splash.iconAnimationDurationMillis - System.currentTimeMillis() else 0
-        val lift = Runnable {
-            if (!curtain.isAttachedToWindow) return@Runnable
+        intro.match(logoBox(splash.iconView))
+        fun lift() {
+            if (!intro.drawn) return splash.view.postOnAnimation(::lift)
             splash.remove()
             intro.takeOver()
         }
-        curtain.postDelayed({
-            intro.match(logoBox(splash.iconView), opened)
-            // Android 12'den beri logo ayrı bir katmandadır ve perdenin zemininden önce silinebilir.
-            // Bu yüzden önce zemin saydamlaşır, perde ancak uygulamanın logosu altında çizilince kalkar.
-            curtain.background = null
-            curtain.viewTreeObserver.registerFrameCommitCallback { curtain.postOnAnimation(lift) }
-            curtain.postDelayed(lift, 1000) // Ekran tam o an kapanırsa o kare hiç çizilmez.
-        }, left.coerceIn(0, splash.iconAnimationDurationMillis))
+        splash.view.postOnAnimation(::lift)
     }
 
     /** Android 12'den beri bu görünüm logo resminin yalnız ortadaki üçte ikisidir; telefon gerisini maskeler. */

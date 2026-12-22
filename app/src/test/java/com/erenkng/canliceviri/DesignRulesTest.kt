@@ -10,9 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.erenkng.canliceviri.data.ThemeChoice
 import com.erenkng.canliceviri.ui.stage.EdgeLight
-import com.erenkng.canliceviri.ui.stage.LOGO_BOX
 import com.erenkng.canliceviri.ui.stage.LightState
-import com.erenkng.canliceviri.ui.stage.RING
 import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.Material
 import java.io.File
@@ -73,18 +71,6 @@ class DesignRulesTest {
     @Test
     @Config(qualifiers = "night")
     fun `koyu telefonda acilis ekrani koyu`() = launchMatches(systemDark = true)
-
-    /** Halkaların açılması telefonda başlar, uygulamada sürer; ikisi aynı sürede aynı yere varmalı. */
-    @Test
-    fun `acilis logosu uygulamadakiyle ayni surede ayni olcuye acilir`() {
-        val resources = ApplicationProvider.getApplicationContext<Context>().resources
-        assertEquals(RING.toInt(), resources.getInteger(R.integer.acilis_suresi))
-        val logo = File("src/main/res/drawable/acilis_logosu.xml").readText()
-        assertTrue(logo.contains("""android:width="${LOGO_BOX.toInt()}dp""""))
-        val (outer, inner) = Regex("""a(\d+),""").findAll(logo).map { it.groupValues[1].toFloat() }.toSet().sortedDescending()
-        val start = Regex("""valueFrom="([\d.]+)" android:valueTo="1"""").findAll(logo).map { it.groupValues[1].toFloat() }.toSet().single()
-        assertEquals("dış halka içtekinin üstünden başlar", inner / outer, start, 0.001f)
-    }
 
     @Test
     fun `isik kenarda toplanir ve orta temiz kalir`() {

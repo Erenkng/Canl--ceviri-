@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -87,15 +88,15 @@ fun Stage(
     reveal: () -> Float = { 1f },
 ) = Halves(
     state.mode, insets, fold, multiWindow, state.listening?.lightSide(state.mode), level, modifier, intro, reveal,
-    turned = state.mode == Mode.Face && rotateOther,
     cover = { opening -> CoverScreen(state, Modifier.fillMaxSize(), opening, intro) },
     bar = { ModeBar(state.mode, actions, cover) },
     notice = { NoticeBar(state.notice, actions, it) },
-    theirs = {
+    theirs = { layout ->
         Swap(state.mode) { mode ->
             when (mode) {
-                Mode.Face -> FacePanel(Side.Theirs, state, level, actions)
-                Mode.Listen -> ListenSource(state, level, actions)
+                Mode.Face -> Turned(rotateOther && layout == StageLayout.Stacked) { FacePanel(Side.Theirs, state, level, actions) }
+                // Telefonda dinlerken tek panel kalır; kapanan panele yeni bir şey yazma.
+                Mode.Listen -> if (layout != StageLayout.Stacked) ListenSource(state, level, actions)
                 Mode.Write -> WriteResult(state, actions)
             }
         }
@@ -115,7 +116,6 @@ fun Stage(
  * tanıtım da bunun içini doldurur; biri bitince öbürü, paneller kıpırdamadan başlar.
  *
  * @param reveal panellerin içindekilerin görünürlüğü; zemin ve ışık bundan etkilenmez
- * @param turned üst üste dizilince karşıdakinin yarısı ona döner
  * @param burst ışığın bütün kenarlardaki parlaması, 0 ile 1 arası
  * @param mine ikinci değer, tek panel göründüğünü söyler
  */
@@ -130,7 +130,6 @@ internal fun Halves(
     modifier: Modifier,
     intro: Intro,
     reveal: () -> Float,
-    turned: Boolean = false,
     burst: () -> Float = { 0f },
     cover: @Composable (opening: () -> Float) -> Unit,
     bar: @Composable () -> Unit,
@@ -167,12 +166,11 @@ internal fun Halves(
     val alone = !target.theirsVisible
     val mineAt = { intro.grow(unfold(settledMine, hinge, layout, opening()), wide || alone, !wide || alone, screen) }
     val theirsAt = { intro.grow(unfold(settledTheirs, hinge, layout, opening()), !wide, wide, screen) }
-    val angle by animateFloatAsState(if (turned && layout == StageLayout.Stacked) 180f else 0f, spring(0.9f, 260f), label = "dönüş")
 
     Backdrop(mineAt, theirsAt, speaking, voice, wide, Modifier.fillMaxSize(), { max(flash(opening()), burst()) }, intro)
 
-    if (target.theirsVisible || transition.isRunning) {
-        Panel(theirsAt, { settledTheirs }, Modifier.graphicsLayer { rotationZ = angle; alpha = shown() }) { theirs(layout) }
+    if (layout != StageLayout.Compact) {
+        Panel(theirsAt, { settledTheirs }, Modifier.graphicsLayer { alpha = shown() }) { theirs(layout) }
     }
     Panel(mineAt, { settledMine }, Modifier.graphicsLayer { alpha = shown() }) { mine(layout, alone) }
     if (target.barVisible) {
@@ -220,9 +218,19 @@ private fun Side.lightSide(mode: Mode) = if (mode == Mode.Listen) Side.Mine else
 private fun Swap(mode: Mode, content: @Composable (Mode) -> Unit) = AnimatedContent(
     mode,
     Modifier.fillMaxSize(),
-    transitionSpec = { fadeIn(tween(220, 120)) togetherWith fadeOut(tween(110)) },
+    transitionSpec = {
+        val swap = (fadeIn(tween(240, 90)) + scaleIn(tween(360, 90, FastOutSlowInEasing), 0.95f)) togetherWith fadeOut(tween(90))
+        swap using null // boyu panel canlandırıyor
+    },
     label = "içerik",
 ) { content(it) }
+
+/** Üst yarı masada karşıdakine dönük durur. Bölüm değişince dönmüş gelir, yalnız ayarı değişince döner. */
+@Composable
+private fun Turned(on: Boolean, content: @Composable () -> Unit) {
+    val angle by animateFloatAsState(if (on) 180f else 0f, spring(0.9f, 260f), label = "dönüş")
+    Box(Modifier.graphicsLayer { rotationZ = angle }) { content() }
+}
 
 @Composable
 private fun Panel(rect: () -> Rect, settled: () -> Rect, modifier: Modifier = Modifier, content: @Composable () -> Unit) =
