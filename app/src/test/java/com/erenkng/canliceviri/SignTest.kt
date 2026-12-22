@@ -3,6 +3,7 @@ package com.erenkng.canliceviri
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.erenkng.canliceviri.engine.sign.AslReader
 import com.erenkng.canliceviri.engine.sign.FaceReader
 import com.erenkng.canliceviri.engine.sign.SignCutter
 import com.erenkng.canliceviri.engine.sign.SignFrame
@@ -12,6 +13,7 @@ import com.erenkng.canliceviri.engine.sign.TaughtSign
 import com.erenkng.canliceviri.ui.sign.HandLight
 import com.erenkng.canliceviri.ui.sign.Mime
 import com.erenkng.canliceviri.ui.sign.pictureIn
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -52,6 +54,22 @@ class SignTest {
         assertEquals("kaldırılıp tutulan el tek işarettir", 1, cut(FakeSigner().rest(300).sign(Motions.water, lower = false).hold(Motions.water, 6000)).size)
         assertEquals("beklerken inen el", 1, cut(FakeSigner().rest(300).sign(Motions.water, lower = false).hold(Motions.water, 900).shoot(300) { t -> Hand(0f, -0.42f + 1.9f * t, FloatArray(5)) to null }.rest(600)).size)
         assertEquals(0, cut(FakeSigner().lap(4000)).size)
+    }
+
+    @Test
+    fun `hazir kelimelerin karsiliklari eksiksiz`() {
+        val words = File("src/main/assets/isaret/asl.tsv").useLines { AslReader.parse(it) }
+        assertEquals(250, words.size)
+        assertEquals("aynı ad", 250, words.map { it.key }.toSet().size)
+        assertEquals("aynı karşılık", 250, words.map { it.turkish }.toSet().size)
+        for (word in words) for (text in listOf(word.turkish, word.english!!)) assertTrue(word.key, text.isNotBlank() && text == text.trim())
+    }
+
+    @Test
+    fun `olasiliklarin toplami birdir`() {
+        val chances = AslReader.softmax(floatArrayOf(400f, 398f, -900f))
+        assertEquals(1f, chances.sum(), 1e-4f)
+        assertEquals(0.88f, chances[0], 0.01f)
     }
 
     @Test

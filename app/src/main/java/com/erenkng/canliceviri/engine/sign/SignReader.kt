@@ -19,6 +19,9 @@ interface SignReader {
     /** Hazır bildiği işaret sayısı; okuyucunun modeli yoksa sıfır. */
     val size: Int get() = 0
 
+    /** Modeli önceden açar, ilk işaret beklemesin. */
+    suspend fun warm() = Unit
+
     /** En olası anlamdan başlayarak tahminler; hiçbir şeye benzemiyorsa boş. */
     suspend fun read(sign: List<SignFrame>): List<Guess>
     fun close() = Unit

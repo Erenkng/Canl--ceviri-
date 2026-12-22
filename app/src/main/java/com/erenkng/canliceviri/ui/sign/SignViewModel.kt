@@ -114,6 +114,7 @@ class SignViewModel(
             settingsStore.settings.collect { s ->
                 settings = s
                 _state.update { it.copy(language = s.mine, known = if (s.signAsl) signs.size else 0) }
+                warm()
             }
         }
         viewModelScope.launch { refresh() }
@@ -140,6 +141,20 @@ class SignViewModel(
         _frame.value = null
         if (!on) finish()
         _state.update { it.copy(sight = if (it.sight == Sight.Broken) it.sight else Sight.Opening) }
+        warm()
+    }
+
+    /** Hazır işaretlerin modeli, bölüm açılır açılmaz arka planda açılır. */
+    private fun warm() {
+        if (watching && _state.value.known > 0) viewModelScope.launch(work) {
+            try {
+                signs.warm()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "İşaret modeli açılamadı", e)
+            }
+        }
     }
 
     fun broken() {

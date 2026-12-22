@@ -191,9 +191,22 @@ class SignViewModelTest {
         val vm = model(signs, Settings(signAsl = false))
         film { rest(400).sign(Motions.water).rest(400) }
         assertEquals(0, signs.asked)
+        assertFalse(signs.warm)
         assertEquals(0, vm.state.value.known)
         assertEquals(250, vm.ready)
         assertTrue(vm.state.value.words.isEmpty())
+    }
+
+    @Test
+    fun `model bolum acilinca isitilir`() = runTest(dispatcher) {
+        val signs = FakeSigns()
+        SignViewModel(camera, signs, store, FakeTranslator(), FakeSettings(Settings()), dispatcher).also { vm ->
+            advanceUntilIdle()
+            assertFalse("bölüm açılmadan model de açılmaz", signs.warm)
+            vm.watch(true)
+        }
+        advanceUntilIdle()
+        assertTrue(signs.warm)
     }
 
     @Test

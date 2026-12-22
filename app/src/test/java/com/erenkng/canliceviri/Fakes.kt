@@ -85,7 +85,12 @@ class FakeSigns(vararg rounds: List<Guess>) : SignReader {
     val left = ArrayDeque(rounds.toList())
     var broken = false
     var asked = 0
+    var warm = false
     override val size = 250
+    override suspend fun warm() {
+        warm = true
+        check(!broken)
+    }
     override suspend fun read(sign: List<SignFrame>): List<Guess> {
         asked++
         check(!broken)
