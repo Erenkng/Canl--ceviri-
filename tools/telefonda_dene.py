@@ -224,7 +224,7 @@ def main():
     time.sleep(2)
     print(shell(f"am start -W -a android.intent.action.SEND -t text/plain -n {APP}/.MainActivity "
                 "--es android.intent.extra.TEXT 'Wo ist der nächste Bahnhof?'").strip(), flush=True)
-    find("^Almanca$")
+    find("^Dili değiştir, Almanca$")
     tap("^Almanca paketini indir")
     print("  çevirisi:", find("istasyon|gar|tren", 240)[0], flush=True)
 
