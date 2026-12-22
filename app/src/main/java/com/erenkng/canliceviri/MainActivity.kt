@@ -284,6 +284,7 @@ class MainActivity : ComponentActivity() {
                     startActivity(Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
                 },
                 dismissNotice = vm::dismissNotice,
+                speedUpSpeech = vm::speedUpSpeech,
                 toggleCover = cover::toggle,
             )
         }

@@ -1,5 +1,13 @@
 # Değişiklikler
 
+## 1.2.1
+
+- **Çeviri konuşurken akar:** Çevir bölümünde konuşurken çeviri artık söz bitmeden gelir.
+- **Konuşma daha çabuk yazılır:** Sözcükler kesinleşmeden görünür, sustuğunda söz bir iki saniyede biter.
+- **İnternetsiz tanıma:** Android 13 ve üstünde konuşma paketi telefonda olan dil internete gitmeden tanınır. Paket eksikse uygulama ilk sözden sonra bir kez önerir.
+- **İşaret bölümü uzaktakini uydurmaz:** Kişi elleri seçilmeyecek kadar uzaksa yanlış kelime sormaz, yaklaşmanı söyler.
+- Telefonda büyük yazı seçiliyken uyarılar yarıda kesilmez.
+
 ## 1.2.0
 
 - **İşaret dili:** Çubuktaki el simgesi ekranı kameraya çevirir. Uygulama işaret edenin ellerini ve yüzünü okur, tanıdığı işaretleri yazıya döker. Noktalı ışık, okuduğu ellerin üstünde gezer.

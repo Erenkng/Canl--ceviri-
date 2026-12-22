@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.erenkng.canliceviri.Language
 import com.erenkng.canliceviri.ui.theme.Material
@@ -28,6 +29,8 @@ data class Settings(
     val signAsl: Boolean = true,
     /** İşaretler ön kamerayla mı okunuyor. */
     val signFront: Boolean = false,
+    /** Konuşma paketi önerilmiş diller; öneri bir kez çıkar. */
+    val speechOffered: Set<Language> = emptySet(),
 )
 
 interface SettingsStore {
@@ -51,6 +54,7 @@ class DataStoreSettings(private val context: Context) : SettingsStore {
         val welcomed = booleanPreferencesKey("welcomed")
         val signAsl = booleanPreferencesKey("sign_asl")
         val signFront = booleanPreferencesKey("sign_front")
+        val speechOffered = stringSetPreferencesKey("speech_offered")
     }
 
     override val settings: Flow<Settings> = context.store.data.map(::read)
@@ -67,6 +71,7 @@ class DataStoreSettings(private val context: Context) : SettingsStore {
             welcomed = p[Keys.welcomed] ?: base.welcomed,
             signAsl = p[Keys.signAsl] ?: base.signAsl,
             signFront = p[Keys.signFront] ?: base.signFront,
+            speechOffered = p[Keys.speechOffered].orEmpty().mapNotNullTo(mutableSetOf(), Language::of),
         )
     }
 
@@ -83,6 +88,7 @@ class DataStoreSettings(private val context: Context) : SettingsStore {
             p[Keys.welcomed] = next.welcomed
             p[Keys.signAsl] = next.signAsl
             p[Keys.signFront] = next.signFront
+            p[Keys.speechOffered] = next.speechOffered.mapTo(mutableSetOf()) { it.code }
         }
     }
 }

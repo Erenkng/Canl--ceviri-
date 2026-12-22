@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 private const val TAG = "CanliCeviri"
 
 /** Kameranın o an gördüğü. */
-enum class Sight { Opening, Nobody, Ready, Signing, Broken }
+enum class Sight { Opening, Nobody, Far, Ready, Signing, Broken }
 
 /** @param text kelimenin senin dilindeki karşılığı */
 data class SignedWord(val word: SignWord, val text: String)
@@ -110,6 +110,7 @@ class SignViewModel(
     /** Okunana kadar boş; hazır işaretler kapalıysa modelleri boşuna açılmasın. */
     private var settings: Settings? = null
     private var seen = 0L
+    private var near = 0L
     private var busy = 0L
     private var reading = 0
     private var watching = false
@@ -180,12 +181,16 @@ class SignViewModel(
         val sign = cutter.add(frame)
         val signing = cutter.going.isNotEmpty()
         face.add(frame, signing)
-        if (frame.sees(SignFrame.NOSE) || frame.sees(SignFrame.LEFT_SHOULDER)) seen = frame.time
+        if (frame.sees(SignFrame.NOSE) || frame.sees(SignFrame.LEFT_SHOULDER)) {
+            seen = frame.time
+            if (!frame.far) near = frame.time
+        }
         if (signing || sign != null || reading > 0) busy = frame.time
         if (signing && _state.value.done) nextSentence()
         val sight = when {
             signing -> Sight.Signing
             frame.time - seen > NOBODY -> Sight.Nobody
+            frame.time - near > NOBODY -> Sight.Far
             else -> Sight.Ready
         }
         _state.update { it.copy(sight = sight, asking = if (it.done) it.asking else face.asking && it.words.isNotEmpty()) }

@@ -161,6 +161,7 @@ private fun knownText(state: SignState): String {
 private fun sightText(state: SignState): Int? = when (state.sight) {
     Sight.Opening -> R.string.sign_opening
     Sight.Nobody -> R.string.sign_nobody
+    Sight.Far -> R.string.sign_far
     Sight.Broken -> R.string.sign_broken
     Sight.Ready -> R.string.sign_ready.takeIf { state.words.isEmpty() && state.past.isEmpty() && state.options.isEmpty() && state.lesson == null }
     Sight.Signing -> null

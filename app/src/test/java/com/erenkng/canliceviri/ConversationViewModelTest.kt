@@ -4,13 +4,18 @@ import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.engine.SpeechEvent.Failed
 import com.erenkng.canliceviri.engine.SpeechEvent.Final
 import com.erenkng.canliceviri.engine.SpeechEvent.Partial
+import com.erenkng.canliceviri.engine.SpeechEngine
 import com.erenkng.canliceviri.engine.SpeechFailure
 import com.erenkng.canliceviri.engine.confident
 import com.erenkng.canliceviri.ui.ConversationViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -158,6 +163,42 @@ class ConversationViewModelTest {
         vm.toggleListening(Side.Mine)
         advanceUntilIdle()
         assertEquals("bir kahve", vm.state.value.turns.single().source)
+        assertNull(vm.state.value.notice)
+    }
+
+    @Test
+    fun `dikte surerken ceviri soz bitmeden gelir`() = runTest(dispatcher) {
+        val speech = object : SpeechEngine by FakeSpeech() {
+            override fun listen(language: Language) = flow {
+                // Tanıyıcı, yazarkenki beklemeden sık haber verir.
+                repeat(20) {
+                    emit(Partial(List(it + 1) { "söz" }.joinToString(" ")))
+                    delay(100)
+                }
+                awaitCancellation()
+            }
+        }
+        val vm = ConversationViewModel(translator, spotter, speech, voice, history, phrases, FakeSettings(Settings())) { 1000L }
+        advanceUntilIdle()
+        vm.toggleListening(Side.Mine)
+        advanceTimeBy(550)
+        assertEquals("[en] söz söz söz söz söz söz", vm.state.value.draftTranslation)
+        vm.stopListening()
+    }
+
+    @Test
+    fun `konusma paketi bir kez onerilir`() = runTest(dispatcher) {
+        val speech = FakeSpeech(listOf(Final("bir")), listOf(Final("iki"))).apply { slow += Language.Turkish }
+        val vm = model(speech)
+        vm.toggleListening(Side.Mine)
+        advanceUntilIdle()
+        assertEquals(Notice.FasterSpeech(Language.Turkish), vm.state.value.notice)
+        vm.speedUpSpeech(Language.Turkish)
+        assertEquals(listOf(Language.Turkish), speech.sped)
+        vm.dismissNotice()
+        vm.toggleListening(Side.Mine)
+        advanceUntilIdle()
+        assertEquals(2, vm.state.value.turns.size)
         assertNull(vm.state.value.notice)
     }
 

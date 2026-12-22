@@ -79,6 +79,9 @@ class ConversationViewModel(
 
     /** Aynı istek yinelenebilir: paket inince aynı yazı bir daha çevrilir. */
     private val draft = MutableSharedFlow<Heard>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Dikte edilirken yazı hiç durulmaz; beklemek çeviriyi söz bitene kadar geciktirirdi. */
+    private val settled = MutableSharedFlow<Heard>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var listenJob: Job? = null
     private var spotJob: Job? = null
     private var phraseJob: Job? = null
@@ -93,6 +96,8 @@ class ConversationViewModel(
         viewModelScope.launch {
             store.settings.collect { s ->
                 _state.update { it.copy(mine = s.mine, theirs = s.theirs) }
+                speech.prepare(s.mine)
+                speech.prepare(s.theirs)
                 translateDraft()
             }
         }
@@ -112,9 +117,15 @@ class ConversationViewModel(
                     _state.update { it.copy(draftTranslation = "") }
                     return@collectLatest
                 }
-                delay(220)
-                val text = tryTranslate(d.text, d.from, d.to) ?: return@collectLatest
-                _state.update { it.copy(draftTranslation = text) }
+                if (_state.value.listening == null) delay(220)
+                settled.tryEmit(d)
+            }
+        }
+        viewModelScope.launch {
+            // Yarıda kesilmez: hızlı konuşurken de her çeviri ekrana gelir, arada kalanlar atlanır.
+            settled.conflate().collect { d ->
+                val text = tryTranslate(d.text, d.from, d.to) ?: return@collect
+                _state.update { if (it.draft.isBlank() || it.writeFrom != d.from || it.writeTo != d.to) it else it.copy(draftTranslation = text) }
             }
         }
     }
@@ -154,8 +165,19 @@ class ConversationViewModel(
                 if (failed) delay(400L * failures)
             } while (continuous && failures < 3 && _state.value.listening == side)
             endListening()
+            offerFasterSpeech(from)
         }
     }
+
+    /** Telefon bu dili kendi içinde de tanıyabiliyorsa, ilk sözden sonra bir kez önerilir. */
+    private fun offerFasterSpeech(language: Language) {
+        val offered = settings.value?.speechOffered ?: return
+        if (language in offered || _state.value.notice != null || !speech.canSpeedUp(language)) return
+        notify(Notice.FasterSpeech(language))
+        change { it.copy(speechOffered = it.speechOffered + language) }
+    }
+
+    fun speedUpSpeech(language: Language) = speech.speedUp(language)
 
     /** Çevir bölümünde söylenenler yazı alanına eklenir. */
     private fun dictate(side: Side, language: Language) {
@@ -171,6 +193,7 @@ class ConversationViewModel(
                 }
             }
             endListening()
+            offerFasterSpeech(language)
         }
     }
 
@@ -188,6 +211,7 @@ class ConversationViewModel(
             }
             _state.value.reply?.takeIf { it.isNotBlank() }?.let { keepAsIs(Side.Mine, it, language) }
             endListening()
+            offerFasterSpeech(language)
         }
     }
 
@@ -602,6 +626,7 @@ class ConversationViewModel(
     }
 
     override fun onCleared() {
+        speech.close()
         voice.close()
         translator.close()
         spotter.close()

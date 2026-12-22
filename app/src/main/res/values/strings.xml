@@ -42,6 +42,7 @@
     <string name="sign_camera_allow">Kameraya izin ver</string>
     <string name="sign_opening">Hazırlanıyor</string>
     <string name="sign_nobody">Yüz ve eller kadraja girsin</string>
+    <string name="sign_far">Eller seçilmiyor, biraz yaklaş</string>
     <string name="sign_ready">Hazır, işaretleri bekliyor</string>
     <string name="sign_broken">Kamera ya da el tanıma bu telefonda açılmadı</string>
     <string name="sign_known_asl">ASL, %1$d işaret</string>
@@ -144,4 +145,6 @@
     <string name="notice_download_failed">%1$s paketi inmedi. İnterneti ve boş alanı kontrol et.</string>
     <string name="notice_pack_first">Önce %1$s paketini indir.</string>
     <string name="notice_translate_failed">Çeviri yapılamadı. Bir daha dene.</string>
+    <string name="notice_faster_speech">%1$s konuşma paketi inerse sözlerin daha hızlı yazılır.</string>
+    <string name="notice_faster_speech_get">İndir</string>
 </resources>

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.erenkng.canliceviri.Conversation
 import com.erenkng.canliceviri.Language
@@ -402,15 +403,18 @@ fun NoticeBar(notice: Notice?, actions: StageActions, modifier: Modifier = Modif
         ) {
             Text(
                 current.text(), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive }, p.ground,
-                style = Type.Label, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                // Çubuğun boyu sabit: büyük yazı seçilmişse uyarı kesileceğine biraz küçülür.
+                style = Type.Label.copy(lineHeight = 1.28.em), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(9.sp, Type.Label.fontSize, 0.5.sp),
             )
             val action: Pair<Int, () -> Unit>? = when (current) {
                 Notice.MicDenied, Notice.CameraDenied -> R.string.notice_open_settings to actions.openAppSettings
+                is Notice.FasterSpeech -> R.string.notice_faster_speech_get to { actions.speedUpSpeech(current.language) }
                 else -> null
             }
             if (action != null) Pressable(
                 { actions.dismissNotice(); action.second() }, p.ground, SmoothCorners(Corners.InBar),
-                Modifier.fillMaxHeight().widthIn(min = 72.dp),
+                Modifier.padding(start = 8.dp).fillMaxHeight().widthIn(min = 72.dp),
             ) { Text(stringResource(action.first), Modifier.padding(horizontal = 14.dp), p.ink, style = Type.Label, maxLines = 1) }
         }
     }
@@ -429,4 +433,5 @@ private fun Notice.text(): String = when (this) {
     is Notice.DownloadFailed -> stringResource(R.string.notice_download_failed, language.title)
     is Notice.PackFirst -> stringResource(R.string.notice_pack_first, language.title)
     Notice.TranslateFailed -> stringResource(R.string.notice_translate_failed)
+    is Notice.FasterSpeech -> stringResource(R.string.notice_faster_speech, language.title)
 }
