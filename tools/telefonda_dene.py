@@ -9,6 +9,7 @@ emulator -camera-back virtualscene -virtualscene-poster wall=insan.jpg
 Kullanım: python3 tools/telefonda_dene.py uygulama.apk çıktı-klasörü
 Gerekenler: adb, opencv-python-headless, ANDROID_HOME
 """
+import base64
 import os
 import re
 import subprocess
@@ -75,6 +76,16 @@ def tap(what, timeout=30):
     shell(f"input tap {x} {y}")
     print("  dokunuldu:", text or what, flush=True)
     time.sleep(1.5)
+
+
+def peek(name):
+    """GEÇİCİ: ekranı günlüğe resim olarak yazar; ışığın ellerin üstüne düşüp düşmediğine bakmak için."""
+    image = cv2.imdecode(np.frombuffer(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout, np.uint8), cv2.IMREAD_COLOR)
+    data = base64.b64encode(cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 72])[1]).decode()
+    print(f"::group::{name}")
+    for i in range(0, len(data), 8000):
+        print(f"RESIM {name} {data[i:i + 8000]}")
+    print("::endgroup::", flush=True)
 
 
 # Açılış
@@ -274,6 +285,8 @@ def main():
 
     print("\nİşaret bölümü", flush=True)
     tap("^İşaret dili$")
+    find("^Kameraya izin ver$")
+    peek("izin")
     tap("^Kameraya izin ver$")
     tap("com.android.permissioncontroller:id/permission_allow_foreground_only_button")
     print("  boş oda:", find("^(Yüz ve eller kadraja girsin|Hazır, işaretleri bekliyor)$", 90)[0], flush=True)
@@ -282,6 +295,7 @@ def main():
         fail(f"Sanal kamera yürütülemedi: {walk.stdout}{walk.stderr}")
     print("  resmin önü:", find("^Hazır, işaretleri bekliyor$", 90)[0], flush=True)
     time.sleep(15)
+    peek("resmin-onu")
     print(shell("logcat -d -v time -s CanliCeviri"), flush=True)
 
     crash = shell("logcat -d -b crash")
