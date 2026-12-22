@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dış halkalar iç halkaların içinden doğar, ses gibi dışa açılır. Devamı ui/stage/Opening.kt içinde; ölçüler ve süre aynı kalmalı. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="288dp" android:height="288dp" android:viewportWidth="1536" android:viewportHeight="1536">
+            <group android:name="dis" android:pivotX="768" android:pivotY="768" android:scaleX="0.4476" android:scaleY="0.4476">
+                <path android:pathData="M768,482a286,286 0,0 0,-286 286" android:strokeWidth="92" android:strokeColor="?karsi" android:strokeLineCap="round" />
+                <path android:pathData="M768,1054a286,286 0,0 0,286 -286" android:strokeWidth="92" android:strokeColor="?sen" android:strokeLineCap="round" />
+            </group>
+            <path android:pathData="M768,640a128,128 0,0 0,-128 128" android:strokeWidth="92" android:strokeColor="?karsi" android:strokeLineCap="round" />
+            <path android:pathData="M768,896a128,128 0,0 0,128 -128" android:strokeWidth="92" android:strokeColor="?sen" android:strokeLineCap="round" />
+        </vector>
+    </aapt:attr>
+    <target android:name="dis">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:duration="@integer/acilis_suresi" android:valueFrom="0.4476" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleY" android:duration="@integer/acilis_suresi" android:valueFrom="0.4476" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

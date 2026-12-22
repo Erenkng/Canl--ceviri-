@@ -1,22 +1,29 @@
 package com.erenkng.canliceviri
 
+import android.Manifest
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import com.erenkng.canliceviri.data.DataStoreSettings
+import com.erenkng.canliceviri.data.Settings
 import com.erenkng.canliceviri.data.SqliteHistoryStore
 import com.erenkng.canliceviri.data.SqlitePhraseStore
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Gerçek uygulamayı gerçek parçalarıyla açar. */
@@ -26,14 +33,80 @@ class AppTest {
     @get:Rule
     val rule = createEmptyComposeRule()
 
+    /** Ayar deposu süreçte tek; önceki testin seçimleri sonrakine geçmesin. */
+    @Before
+    fun freshSettings() = runBlocking { DataStoreSettings(ApplicationProvider.getApplicationContext()).update { Settings() } }
+
     private fun waitFor(text: String) {
         rule.waitUntil(5000) { rule.onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun click(text: String) = rule.onNodeWithText(text).performClick()
+
+    /** Açılış animasyonu sürerken ekran dokunuşları yok sayar. */
+    private fun waitForOpening(text: String) {
+        waitFor(text)
+        rule.mainClock.advanceTimeBy(2600)
+    }
+
+    /** Tanıtımı atlayıp uygulamaya geçer. */
+    private fun enter() {
+        waitForOpening("Atla")
+        click("Atla")
+        waitFor("Speak English")
+    }
+
+    @Test
+    fun `ilk acilista tanitim adim adim gezilir, sonraki acilista cikmaz`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForOpening("Merhaba")
+            click("Başlayalım")
+            waitFor("Hangi dillerde konuşacaksınız?")
+            rule.onNodeWithText("Türkçe paketi bir kez iner", substring = true).assertIsDisplayed()
+            click("Sonra")
+            waitFor("Bir malzeme seç")
+            click("Kil ve kehribar")
+            click("Devam et")
+            waitFor("Sıra mikrofonda")
+            rule.onNodeWithContentDescription("Geri").performClick()
+            waitFor("Bir malzeme seç")
+            click("Devam et")
+            waitFor("Mikrofona izin ver")
+            click("Atla")
+            waitFor("Speak English")
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForOpening("Speak English")
+            rule.onNodeWithText("Atla").assertDoesNotExist()
+            rule.onNodeWithContentDescription("Ayarlar").performClick()
+            waitFor("Tanıtımı yeniden izle")
+            rule.onNodeWithText("Tanıtımı yeniden izle").performScrollTo().performClick()
+            waitFor("Başlayalım")
+        }
+    }
+
+    @Test
+    fun `mikrofon izni varsa tanitim yeniden sormaz`() {
+        val app = ApplicationProvider.getApplicationContext<CeviriApp>()
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForOpening("Başlayalım")
+            click("Başlayalım")
+            waitFor("Sonra")
+            click("Sonra")
+            waitFor("Bir malzeme seç")
+            click("Devam et")
+            waitFor("Her şey hazır")
+            rule.waitUntil(5000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Atla")).fetchSemanticsNodes().isEmpty() }
+            click("Başla")
+            waitFor("Speak English")
+        }
     }
 
     @Test
     fun `uygulama acilir, modlar ve ayarlar calisir`() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("Speak English")
+            enter()
             rule.onNodeWithText("Türkçe paketini indir", substring = true).assertIsDisplayed()
             rule.onNodeWithContentDescription("Çevir").performClick()
             waitFor("Çeviri burada görünecek.")
@@ -48,7 +121,11 @@ class AppTest {
     fun `baska uygulamada secilen metin cevire gelir`() {
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
             .setAction(Intent.ACTION_PROCESS_TEXT).putExtra(Intent.EXTRA_PROCESS_TEXT, "Kapı nerede?")
-        ActivityScenario.launch<MainActivity>(intent).use { waitFor("Kapı nerede?") }
+        ActivityScenario.launch<MainActivity>(intent).use {
+            waitFor("Kapı nerede?")
+            // Çevirisini bekleyen kişinin önüne tanıtım çıkmaz.
+            rule.onNodeWithText("Atla").assertDoesNotExist()
+        }
     }
 
     @Test
@@ -70,7 +147,7 @@ class AppTest {
     @Test
     fun `hazir cumleler cubuktan acilir`() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("Speak English")
+            enter()
             rule.onNodeWithContentDescription("Hazır cümleler").performClick()
             waitFor("Bu ne kadar?")
         }

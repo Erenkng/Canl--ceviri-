@@ -1,10 +1,13 @@
 package com.erenkng.canliceviri
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import com.erenkng.canliceviri.ui.stage.BAR_HEIGHT
 import com.erenkng.canliceviri.ui.stage.Fold
 import com.erenkng.canliceviri.ui.stage.GAP
 import com.erenkng.canliceviri.ui.stage.Insets
+import com.erenkng.canliceviri.ui.stage.Intro
 import com.erenkng.canliceviri.ui.stage.StageLayout
 import com.erenkng.canliceviri.ui.stage.stageLayout
 import com.erenkng.canliceviri.ui.stage.stageRects
@@ -66,5 +69,19 @@ class StageGeometryTest {
         assertEquals(GAP, r.bar.top - r.theirs.bottom, 0.01f)
         assertEquals(GAP, r.mine.top - r.bar.bottom, 0.01f)
         assertEquals(BAR_HEIGHT, r.bar.height, 0.01f)
+    }
+
+    @Test
+    fun `acilista paneller logonun ceyreklerinden buyur`() {
+        val screen = Size(384f, 832f)
+        val r = stageRects(StageLayout.Stacked, Mode.Face, 384f, 832f, phone, null)
+        val intro = Intro(done = false)
+        intro.takeOver(null, opened = false)
+        val upper = intro.grow(r.theirs, first = true, second = false, screen)
+        val lower = intro.grow(r.mine, first = false, second = true, screen)
+        assertEquals("iki çeyrek logonun ortasında buluşur", upper.bottomRight, lower.topLeft)
+        assertEquals(Offset(192f, 416f), lower.topLeft)
+        assertEquals(upper.size, lower.size)
+        assertEquals("açılış bitince yerinden oynatmaz", r.mine, Intro.Done.grow(r.mine, first = false, second = true, screen))
     }
 }

@@ -1,0 +1,73 @@
+<resources>
+    <!--
+        Uygulama daha başlamadan telefonun çizdiği açılış ekranı. Seçilen malzemenin ve temanın sürümü sonraki
+        açılış için telefona bildirilir. Renkler Material.kt içindeki paletlerin aynısıdır; DesignRulesTest karşılaştırır.
+    -->
+    <integer name="acilis_suresi">460</integer>
+    <attr name="zemin" format="color" />
+    <attr name="karsi" format="color" />
+    <attr name="sen" format="color" />
+
+    <style name="Acilis" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">?zemin</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/acilis_logosu</item>
+        <item name="windowSplashScreenAnimationDuration">@integer/acilis_suresi</item>
+        <item name="postSplashScreenTheme">@style/Tema</item>
+    </style>
+    <style name="Acilis.Acik" parent="Acilis">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Acilis.Koyu" parent="Acilis">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <style name="Acilis.Yosun.Acik" parent="Acilis.Acik">
+        <item name="zemin">#DDE3DC</item>
+        <item name="karsi">#17221B</item>
+        <item name="sen">#2F5A3C</item>
+    </style>
+    <style name="Acilis.Yosun.Koyu" parent="Acilis.Koyu">
+        <item name="zemin">#0E1511</item>
+        <item name="karsi">#E6EFE5</item>
+        <item name="sen">#B5CF72</item>
+    </style>
+    <style name="Acilis.Yosun" parent="Acilis.Yosun.Acik" />
+
+    <style name="Acilis.Kil.Acik" parent="Acilis.Acik">
+        <item name="zemin">#E6DFD6</item>
+        <item name="karsi">#2A1D15</item>
+        <item name="sen">#8A3B1C</item>
+    </style>
+    <style name="Acilis.Kil.Koyu" parent="Acilis.Koyu">
+        <item name="zemin">#17110D</item>
+        <item name="karsi">#F5EADD</item>
+        <item name="sen">#F0A63C</item>
+    </style>
+    <style name="Acilis.Kil" parent="Acilis.Kil.Acik" />
+
+    <style name="Acilis.Sedef.Acik" parent="Acilis.Acik">
+        <item name="zemin">#E4E8EA</item>
+        <item name="karsi">#13262E</item>
+        <item name="sen">#0F6673</item>
+    </style>
+    <style name="Acilis.Sedef.Koyu" parent="Acilis.Koyu">
+        <item name="zemin">#0B161B</item>
+        <item name="karsi">#E9F4F5</item>
+        <item name="sen">#8FE0D6</item>
+    </style>
+    <style name="Acilis.Sedef" parent="Acilis.Sedef.Acik" />
+
+    <style name="Acilis.GeceTasi.Acik" parent="Acilis.Acik">
+        <item name="zemin">#D9DADC</item>
+        <item name="karsi">#15171A</item>
+        <item name="sen">#1C1F24</item>
+    </style>
+    <style name="Acilis.GeceTasi.Koyu" parent="Acilis.Koyu">
+        <item name="zemin">#08090B</item>
+        <item name="karsi">#F0EEEB</item>
+        <item name="sen">#DB8D57</item>
+    </style>
+    <style name="Acilis.GeceTasi" parent="Acilis.GeceTasi.Acik" />
+</resources>

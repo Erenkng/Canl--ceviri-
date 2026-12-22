@@ -72,6 +72,7 @@ dependencies {
     implementation(libs.window)
     implementation(libs.datastore)
     implementation(libs.core)
+    implementation(libs.splashscreen)
     implementation(libs.coroutines.play)
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)

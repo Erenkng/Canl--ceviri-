@@ -1,8 +1,10 @@
 package com.erenkng.canliceviri.ui.theme
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StyleRes
 import androidx.compose.ui.graphics.Color
 import com.erenkng.canliceviri.R
+import com.erenkng.canliceviri.data.ThemeChoice
 
 /**
  * @param ground en arkadaki yüzey
@@ -63,6 +65,21 @@ enum class Material(
     ;
 
     fun palette(dark: Boolean) = if (dark) this.dark else light
+
+    /** Uygulama başlamadan önce telefonun çizdiği açılış ekranının teması. */
+    @StyleRes
+    fun launch(theme: ThemeChoice) = when (this) {
+        Yosun -> theme.pick(R.style.Acilis_Yosun, R.style.Acilis_Yosun_Acik, R.style.Acilis_Yosun_Koyu)
+        Kil -> theme.pick(R.style.Acilis_Kil, R.style.Acilis_Kil_Acik, R.style.Acilis_Kil_Koyu)
+        Sedef -> theme.pick(R.style.Acilis_Sedef, R.style.Acilis_Sedef_Acik, R.style.Acilis_Sedef_Koyu)
+        GeceTasi -> theme.pick(R.style.Acilis_GeceTasi, R.style.Acilis_GeceTasi_Acik, R.style.Acilis_GeceTasi_Koyu)
+    }
+}
+
+private fun ThemeChoice.pick(system: Int, light: Int, dark: Int) = when (this) {
+    ThemeChoice.System -> system
+    ThemeChoice.Light -> light
+    ThemeChoice.Dark -> dark
 }
 
 private fun glow(vararg c: Long) = c.map { Color(0xFF000000 or it) }

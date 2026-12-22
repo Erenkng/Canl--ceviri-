@@ -7,17 +7,19 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.provider.Settings
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -42,7 +44,6 @@ import com.erenkng.canliceviri.ui.theme.Corners
 import com.erenkng.canliceviri.ui.theme.LocalMaterial
 import com.erenkng.canliceviri.ui.theme.LocalPalette
 import com.erenkng.canliceviri.ui.theme.Material
-import com.erenkng.canliceviri.ui.theme.Palette
 import com.erenkng.canliceviri.ui.theme.smoothRect
 import kotlin.math.PI
 import kotlin.math.max
@@ -59,50 +60,72 @@ fun Backdrop(
     voice: () -> Float,
     wide: Boolean,
     modifier: Modifier = Modifier,
-    opening: () -> Float = { 1f },
+    burst: () -> Float = { 0f },
+    intro: Intro = Intro.Done,
 ) {
     val palette = LocalPalette.current
     val material = LocalMaterial.current
     val texture = rememberTexture(material)
     val light = rememberLight(speaking, voice)
     val path = remember { Path() }
-    val painter = remember(material, palette.dark) { LightPainter(material, palette) }
+    val painter = remember { LightPainter() }
+    val ground by blended(palette.ground)
+    val mineColor by blended(palette.panel)
+    val theirsColor by blended(palette.other)
+    val fleck by blended(palette.fleck)
+    val glow = material.glow.map { blended(it) }
 
     Canvas(modifier) {
-        drawRect(palette.ground)
-        texture(palette, 0.45f)
-        panel(path, theirs(), palette.other, palette, texture)
-        panel(path, mine(), palette.panel, palette, texture)
-        painter.draw(this, light(wide).opened(opening()))
+        val shown = intro.surface
+        val (m, t) = mine() to theirs()
+        drawRect(ground)
+        texture(fleck, 0.45f * shown)
+        panel(path, t, theirsColor, fleck, texture, shown)
+        panel(path, m, mineColor, fleck, texture, shown)
+        painter.draw(this, glow, palette.dark, light(wide).flare(shown, max(intro.burst, burst())))
+        if (intro.running) {
+            val screen = size / density
+            when {
+                m.isEmpty -> intro.grow(Rect(GAP, GAP, screen.width - GAP, screen.height - GAP), true, true, screen).let { introRings(intro, it, it, palette) }
+                t.isEmpty -> introRings(intro, m, m, palette)
+                wide -> introRings(intro, m, t, palette)
+                else -> introRings(intro, t, m, palette)
+            }
+        }
     }
 }
 
-/** Ekran açılırken ışık bütün kenarlarda parlar, geçiş bittikçe yerine çekilir. */
-private fun LightState.opened(progress: Float): LightState {
-    if (progress >= 1f) return this
-    val burst = sin(progress * PI.toFloat())
-    return copy(time = time + progress * 1.6f, mine = max(mine, burst), theirs = max(theirs, burst), voice = max(voice, burst))
-}
+/** 0'dan 1'e giden bir geçişin ortasında en parlak olan ışık. */
+internal fun flash(progress: Float) = sin(progress * PI.toFloat())
 
-private typealias Texture = DrawScope.(Palette, Float) -> Unit
+/** Ekran açılırken ya da görünüm değişirken ışık bütün kenarlarda parlar, sonra yerine çekilir. */
+private fun LightState.flare(shown: Float, burst: Float) =
+    if (shown >= 1f && burst < 0.001f) this
+    else copy(time = time + burst * 0.8f, mine = max(mine * shown, burst), theirs = max(theirs * shown, burst), voice = max(voice, burst))
+
+/** Malzeme ya da tema değişince renkler birbirine akar. */
+@Composable
+private fun blended(color: Color) = animateColorAsState(color, tween(560), label = "malzeme")
+
+private typealias Texture = DrawScope.(Color, Float) -> Unit
 
 @Composable
 fun rememberTexture(material: Material): Texture {
     val image = ImageBitmap.imageResource(material.texture)
     return remember(image) {
         val brush = ShaderBrush(ImageShader(image, TileMode.Repeated, TileMode.Repeated))
-        val draw: Texture = { palette, alpha -> drawRect(brush, alpha = alpha, colorFilter = ColorFilter.tint(palette.fleck)) }
+        val draw: Texture = { fleck, alpha -> drawRect(brush, alpha = alpha, colorFilter = ColorFilter.tint(fleck)) }
         draw
     }
 }
 
-private fun DrawScope.panel(path: Path, dp: Rect, color: Color, palette: Palette, texture: Texture) {
-    if (dp.height < 1f || dp.width < 1f) return
+private fun DrawScope.panel(path: Path, dp: Rect, color: Color, fleck: Color, texture: Texture, alpha: Float) {
+    if (dp.height < 1f || dp.width < 1f || alpha <= 0f) return
     path.reset()
     path.smoothRect(Rect(dp.left * density, dp.top * density, dp.right * density, dp.bottom * density), Corners.Panel.toPx())
     clipPath(path) {
-        drawRect(color)
-        texture(palette, 0.45f)
+        drawRect(color, alpha = alpha)
+        texture(fleck, 0.45f * alpha)
     }
 }
 
@@ -123,11 +146,11 @@ private fun rememberLight(speaking: Side?, voice: () -> Float): (Boolean) -> Lig
 
     LaunchedEffect(speaking, still) {
         if (still) return@LaunchedEffect
-        var last = withFrameNanos { it }
+        var last = withInfiniteAnimationFrameNanos { it }
         var speed = 1f
         var quiet = 0f
         while (isActive && speed > 0.01f) {
-            withFrameNanos { now ->
+            withInfiniteAnimationFrameNanos { now ->
                 val dt = (now - last) / 1e9f
                 // Saniyede 30 kare bu yumuşak ışığa yeter.
                 if (dt >= 0.03f) {
@@ -147,8 +170,8 @@ private fun rememberLight(speaking: Side?, voice: () -> Float): (Boolean) -> Lig
     return { wide -> LightState(time, mine, theirs, level, wide) }
 }
 
-private class LightPainter(material: Material, private val palette: Palette) {
-    private val colors = material.glow.map { it.toArgb() and 0xFFFFFF }.toIntArray()
+private class LightPainter {
+    private val colors = IntArray(5)
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val mask = Paint().apply { blendMode = BlendMode.DST_IN }
     private val target = RectF()
@@ -159,10 +182,11 @@ private class LightPainter(material: Material, private val palette: Palette) {
 
     private class Frame(val glow: Bitmap, val dots: Bitmap)
 
-    fun draw(scope: DrawScope, state: LightState) = with(scope) {
+    fun draw(scope: DrawScope, glow: List<State<Color>>, dark: Boolean, state: LightState) = with(scope) {
         if (this@LightPainter.size != size) build(size, this)
         val light = light ?: return@with
-        light.render(state, colors, palette.dark)
+        for (i in colors.indices) colors[i] = glow[i].value.toArgb() and 0xFFFFFF
+        light.render(state, colors, dark)
         // Sırayla dönmek, ekran kartının okuduğu görüntünün üstüne yazmayı önler.
         val frame = frames[next]
         next = (next + 1) % frames.size

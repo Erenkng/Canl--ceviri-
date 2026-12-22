@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -107,6 +108,7 @@ class SettingsActions(
     val swap: () -> Unit = {},
     val openHistory: () -> Unit = {},
     val clearScreen: () -> Unit = {},
+    val replayWelcome: () -> Unit = {},
 )
 
 @Composable
@@ -132,7 +134,7 @@ fun SettingsContent(settings: Settings, state: Conversation, actions: SettingsAc
                 Material.entries.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { m ->
-                            MaterialTile(m, m == settings.material, Modifier.weight(1f)) { actions.change { it.copy(material = m) } }
+                            MaterialTile(m, m == settings.material, Modifier.weight(1f).aspectRatio(1.7f)) { actions.change { it.copy(material = m) } }
                         }
                     }
                 }
@@ -173,6 +175,7 @@ fun SettingsContent(settings: Settings, state: Conversation, actions: SettingsAc
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             RowButton(R.drawable.ic_history, stringResource(R.string.history), actions.openHistory)
             if (state.turns.isNotEmpty()) RowButton(R.drawable.ic_close, stringResource(R.string.clear_screen), actions.clearScreen)
+            RowButton(R.drawable.ic_replay, stringResource(R.string.welcome_again), actions.replayWelcome)
         }
     }
 }
@@ -190,16 +193,16 @@ internal fun LanguageTile(owner: String, language: Language, modifier: Modifier,
 }
 
 @Composable
-private fun MaterialTile(material: Material, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun MaterialTile(material: Material, on: Boolean, modifier: Modifier, shape: Shape = Inner, onClick: () -> Unit) {
     val p = LocalPalette.current
     val own = material.palette(p.dark)
     val texture = rememberTexture(material)
     Box(
-        modifier.aspectRatio(1.7f).clip(Inner)
-            .then(if (on) Modifier.border(3.dp, p.ink, Inner) else Modifier)
+        modifier.clip(shape)
+            .then(if (on) Modifier.border(3.dp, p.ink, shape) else Modifier)
             .drawBehind {
                 drawRect(own.ground)
-                texture(own, 0.7f)
+                texture(own.fleck, 0.7f)
                 // Kenar ışığının küçük bir örneği: alttan yükselir, ortayı boş bırakır.
                 listOf(0.02f to 1, 0.4f to 0, 0.78f to 2, 1f to 4).forEach { (x, color) ->
                     val c = material.glow[color]

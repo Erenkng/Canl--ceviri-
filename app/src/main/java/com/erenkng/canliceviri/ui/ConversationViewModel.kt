@@ -59,6 +59,11 @@ class ConversationViewModel(
     /** İlk okuma bitene kadar null; açılışta yanlış tema görünmesin diye. */
     val settings: StateFlow<Settings?> = store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val _visiting = MutableStateFlow(false)
+
+    /** Başka uygulamadan metinle gelindi; çeviriyi bekleyen kişinin önüne tanıtım çıkmaz. */
+    val visiting: StateFlow<Boolean> = _visiting
+
     private val _past = MutableStateFlow<List<Turn>>(emptyList())
     val past: StateFlow<List<Turn>> = _past
 
@@ -286,8 +291,21 @@ class ConversationViewModel(
 
     /** Seçilen ya da paylaşılan metni Çevir bölümünde açar. */
     fun open(text: String) {
+        _visiting.value = true
         setMode(Mode.Write)
         paste(text.trim())
+    }
+
+    /** Uygulama kendi simgesinden açıldı. */
+    fun enter() { _visiting.value = false }
+
+    fun finishWelcome() = change { it.copy(welcomed = true) }
+
+    fun replayWelcome() {
+        stopListening()
+        setMode(Mode.Face)
+        enter()
+        change { it.copy(welcomed = false) }
     }
 
     private fun translateDraft() {

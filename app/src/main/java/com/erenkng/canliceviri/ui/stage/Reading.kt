@@ -56,14 +56,14 @@ private fun BigText(text: String, language: Language, modifier: Modifier = Modif
 
 /** Katlanır telefonun arka kapağı: karşındaki, çeviriyi buradan okur. Konuşma düğmeleri içeridedir. */
 @Composable
-fun CoverScreen(state: Conversation, modifier: Modifier = Modifier, opening: () -> Float = { 1f }) = Box(modifier) {
-    Backdrop({ Rect.Zero }, { Rect.Zero }, state.listening?.let { Side.Mine }, { 0f }, wide = false, Modifier.fillMaxSize(), opening)
+fun CoverScreen(state: Conversation, modifier: Modifier = Modifier, opening: () -> Float = { 1f }, intro: Intro = Intro.Done) = Box(modifier) {
+    Backdrop({ Rect.Zero }, { Rect.Zero }, state.listening?.let { Side.Mine }, { 0f }, wide = false, Modifier.fillMaxSize(), { flash(opening()) }, intro)
     val live = state.live?.textFor(Side.Theirs).orEmpty()
     val text = live.ifEmpty { state.turns.lastOrNull()?.textFor(Side.Theirs).orEmpty() }
     Box(
         Modifier.fillMaxSize()
             .graphicsLayer {
-                val t = opening()
+                val t = opening() * intro.content
                 alpha = t
                 scaleX = 0.92f + 0.08f * t
                 scaleY = scaleX

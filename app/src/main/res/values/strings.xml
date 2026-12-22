@@ -69,6 +69,30 @@
     <string name="today">Bugün</string>
     <string name="yesterday">Dün</string>
 
+    <string name="welcome_hello">Telefonu aranıza koy. Sen kendi dilinde konuş, karşındaki kendi dilinde okusun.</string>
+    <string name="welcome_hello_next">Başlayalım</string>
+    <string name="welcome_languages">Hangi dillerde konuşacaksınız?</string>
+    <string name="welcome_languages_one">%1$s paketi bir kez iner, yaklaşık 30\u00A0MB. Sonra çeviri internetsiz çalışır.</string>
+    <string name="welcome_languages_two">%1$s ve %2$s paketleri bir kez iner, yaklaşık 60\u00A0MB. Sonra çeviri internetsiz çalışır.</string>
+    <string name="welcome_languages_coming">Paket arkada iniyor, beklemene gerek yok.</string>
+    <string name="welcome_languages_ready">Dil paketleri telefonda. Çeviri internetsiz çalışır.</string>
+    <string name="welcome_download">Şimdi indir</string>
+    <string name="welcome_later">Sonra</string>
+    <string name="welcome_look">Bir malzeme seç</string>
+    <string name="welcome_look_info">Kenardaki ışık konuşanın tarafında yanar. Malzemeyi ayarlardan yine değiştirebilirsin.</string>
+    <string name="welcome_next">Devam et</string>
+    <string name="welcome_mic">Sıra mikrofonda</string>
+    <string name="welcome_mic_info">Yalnızca konuşma düğmesine bastığında dinler. Sesini yazıya telefonunun ses tanıma hizmeti döker, bunun için internet gerekebilir.</string>
+    <string name="welcome_mic_allow">Mikrofona izin ver</string>
+    <string name="welcome_mic_denied">İzin vermeden de yazarak çevirebilirsin. Konuşmak istersen izni ayarlardan aç.</string>
+    <string name="welcome_ready">Her şey hazır</string>
+    <string name="welcome_ready_info">Düğmeye bas ve konuş. Yalnızca o sırada dinler.</string>
+    <string name="welcome_start">Başla</string>
+    <string name="welcome_skip">Atla</string>
+    <string name="welcome_back">Geri</string>
+    <string name="welcome_step">Adım %1$d, toplam %2$d</string>
+    <string name="welcome_again">Tanıtımı yeniden izle</string>
+
     <string name="notice_mic_denied">Konuşmayı duymak için mikrofon izni gerekiyor.</string>
     <string name="notice_open_settings">İzni aç</string>
     <string name="notice_no_recognizer">Telefonda konuşma tanıma yok. Google uygulamasını kur veya etkinleştir.</string>

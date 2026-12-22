@@ -312,4 +312,22 @@ class ConversationViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("Bu ne kadar?"), vm.phrases.value.map { it.text })
     }
+
+    @Test
+    fun `tanitim bir kez biter, paylasilan metin onu beklemez`() = runTest(dispatcher) {
+        val vm = model()
+        assertEquals(false, vm.settings.value?.welcomed)
+        vm.open("Kapı nerede?")
+        advanceUntilIdle()
+        assertTrue(vm.visiting.value)
+        assertEquals("metinle gelmek tanıtımı bitirmez", false, vm.settings.value?.welcomed)
+        vm.enter()
+        vm.finishWelcome()
+        advanceUntilIdle()
+        assertEquals(false, vm.visiting.value)
+        assertEquals(true, vm.settings.value?.welcomed)
+        vm.replayWelcome()
+        advanceUntilIdle()
+        assertEquals(false, vm.settings.value?.welcomed)
+    }
 }
